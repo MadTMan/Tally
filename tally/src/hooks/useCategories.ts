@@ -32,7 +32,7 @@ export async function createCategory(
   const now = new Date().toISOString()
   const record: Category = {
     ...data,
-    id: nanoid(),
+    id: crypto.randomUUID(),
     client_id: nanoid(),
     created_at: now,
     updated_at: now,
@@ -42,4 +42,27 @@ export async function createCategory(
   await db.categories.add(record)
   await enqueue('categories', record.id, 'insert', record as unknown as Record<string, unknown>)
   return record
+}
+
+export async function updateCategory(id: string, changes: Partial<Category>) {
+  const now = new Date().toISOString()
+  await db.categories.update(id, { ...changes, updated_at: now })
+  const full = await db.categories.get(id)
+  if (full) await enqueue('categories', id, 'update', full as unknown as Record<string, unknown>)
+}
+
+export async function softDeleteCategory(id: string) {
+  const now = new Date().toISOString()
+  // Null out category_id on transactions that use this category
+  const affected = await db.transactions.where('category_id').equals(id).toArray()
+  for (const tx of affected) {
+    if (!tx.deleted_at) {
+      await db.transactions.update(tx.id, { category_id: null, updated_at: now })
+      const full = await db.transactions.get(tx.id)
+      if (full) await enqueue('transactions', tx.id, 'update', full as unknown as Record<string, unknown>)
+    }
+  }
+  await db.categories.update(id, { deleted_at: now, updated_at: now })
+  const full = await db.categories.get(id)
+  if (full) await enqueue('categories', id, 'update', full as unknown as Record<string, unknown>)
 }

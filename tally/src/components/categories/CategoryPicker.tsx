@@ -2,7 +2,6 @@
 import { useState } from 'react'
 import { useCategoryTree } from '@/hooks/useCategories'
 import type { CategoryWithChildren } from '@/types'
-import { cn } from '@/lib/utils'
 import { ChevronLeft } from 'lucide-react'
 
 interface Props {
@@ -15,11 +14,13 @@ export function CategoryPicker({ userId, value, onChange }: Props) {
   const tree = useCategoryTree(userId)
   const [selectedParent, setSelectedParent] = useState<CategoryWithChildren | null>(null)
 
-  if (!tree) return <div className="h-24 animate-pulse bg-stone-100 rounded-xl" />
+  if (!tree) {
+    return <div style={{ height: 32, background: 'var(--line)', borderRadius: 'var(--r-md)', animation: 'pulse 1.5s ease-in-out infinite', width: 120 }} />
+  }
 
   if (!selectedParent) {
     return (
-      <div className="grid grid-cols-4 gap-2">
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
         {tree.map(cat => (
           <button
             key={cat.id}
@@ -31,14 +32,9 @@ export function CategoryPicker({ userId, value, onChange }: Props) {
                 setSelectedParent(cat)
               }
             }}
-            className={cn(
-              'p-2 rounded-xl border text-center text-xs transition-all',
-              value === cat.id
-                ? 'border-stone-900 bg-stone-900 text-white'
-                : 'border-stone-200 hover:border-stone-400 bg-white'
-            )}>
-            <div className="text-lg mb-0.5">{cat.icon}</div>
-            <div className="truncate">{cat.name}</div>
+            className={`chip${value === cat.id ? ' on' : ''}`}>
+            <span>{cat.icon}</span>
+            <span>{cat.name}</span>
           </button>
         ))}
       </div>
@@ -46,41 +42,30 @@ export function CategoryPicker({ userId, value, onChange }: Props) {
   }
 
   return (
-    <div>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, width: '100%' }}>
       <button
         type="button"
         onClick={() => setSelectedParent(null)}
-        className="flex items-center gap-1 text-sm text-stone-500 hover:text-stone-900 mb-3 transition-colors">
-        <ChevronLeft size={14} />
+        style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 12, color: 'var(--muted)', background: 'none', border: 0, padding: 0, cursor: 'pointer' }}>
+        <ChevronLeft size={12} />
         {selectedParent.name}
       </button>
-      <div className="grid grid-cols-4 gap-2">
-        {/* "Just [Parent]" always first */}
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
         <button
           type="button"
           onClick={() => { onChange(selectedParent.id); setSelectedParent(null) }}
-          className={cn(
-            'p-2 rounded-xl border text-center text-xs transition-all',
-            value === selectedParent.id
-              ? 'border-stone-900 bg-stone-900 text-white'
-              : 'border-stone-200 hover:border-stone-400 bg-white'
-          )}>
-          <div className="text-lg mb-0.5">{selectedParent.icon}</div>
-          <div className="truncate">Just {selectedParent.name.split(' ')[0]}</div>
+          className={`chip${value === selectedParent.id ? ' on' : ''}`}>
+          <span>{selectedParent.icon}</span>
+          <span>Just {selectedParent.name}</span>
         </button>
         {selectedParent.children.map(sub => (
           <button
             key={sub.id}
             type="button"
             onClick={() => { onChange(sub.id); setSelectedParent(null) }}
-            className={cn(
-              'p-2 rounded-xl border text-center text-xs transition-all',
-              value === sub.id
-                ? 'border-stone-900 bg-stone-900 text-white'
-                : 'border-stone-200 hover:border-stone-400 bg-white'
-            )}>
-            <div className="text-lg mb-0.5">{sub.icon}</div>
-            <div className="truncate">{sub.name}</div>
+            className={`chip${value === sub.id ? ' on' : ''}`}>
+            <span>{sub.icon}</span>
+            <span>{sub.name}</span>
           </button>
         ))}
       </div>

@@ -19,10 +19,21 @@ export function OfflineBanner() {
     }
   }, [])
 
+  const bannerBase: React.CSSProperties = {
+    fontSize: 12,
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    padding: '6px 16px',
+    fontWeight: 500,
+    color: '#fff',
+  }
+
   if (offline) {
     return (
-      <div className="fixed top-0 left-0 right-0 bg-amber-500 text-white text-xs text-center py-2 z-50 flex items-center justify-center gap-1.5 font-medium">
-        <WifiOff size={12} />
+      <div style={{ ...bannerBase, background: '#92400e' }}>
+        <WifiOff size={11} />
         Offline — changes will sync when you reconnect
       </div>
     )
@@ -30,8 +41,8 @@ export function OfflineBanner() {
 
   if (syncStatus === 'syncing') {
     return (
-      <div className="fixed top-0 left-0 right-0 bg-stone-700 text-white text-xs text-center py-2 z-50 flex items-center justify-center gap-1.5 font-medium">
-        <RefreshCw size={12} className="animate-spin" />
+      <div style={{ ...bannerBase, background: 'var(--ink-2)' }}>
+        <RefreshCw size={11} style={{ animation: 'spin 1s linear infinite' }} />
         Syncing…
       </div>
     )
@@ -39,7 +50,7 @@ export function OfflineBanner() {
 
   if (syncStatus === 'error') {
     return (
-      <div className="fixed top-0 left-0 right-0 bg-red-500 text-white text-xs text-center py-2 z-50 flex items-center justify-center gap-1.5 font-medium">
+      <div style={{ ...bannerBase, background: 'var(--neg)' }}>
         Sync failed — will retry automatically
       </div>
     )

@@ -4,9 +4,6 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
 import { seedDefaultCategories } from '@/lib/db/seeds'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 
 const CURRENCIES = [
   { value: 'BDT', label: 'BDT — Bangladeshi Taka' },
@@ -25,7 +22,7 @@ export default function SignupPage() {
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
 
-  async function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: { preventDefault(): void }) {
     e.preventDefault()
     setLoading(true)
     setError(null)
@@ -46,34 +43,60 @@ export default function SignupPage() {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4 bg-white rounded-2xl border border-stone-200 p-6">
-      <div className="space-y-2">
-        <Label htmlFor="email">Email</Label>
-        <Input id="email" type="email" value={email} onChange={e => setEmail(e.target.value)} required autoFocus placeholder="you@example.com" />
+    <form onSubmit={handleSubmit} className="surface surface-pad" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <div style={{ marginBottom: 2 }}>
+        <p style={{ fontSize: 15, fontWeight: 500, letterSpacing: '-0.01em' }}>Create account</p>
+        <p style={{ fontSize: 12.5, color: 'var(--muted)', marginTop: 2 }}>Start tracking your finances</p>
       </div>
-      <div className="space-y-2">
-        <Label htmlFor="password">Password</Label>
-        <Input id="password" type="password" value={password} onChange={e => setPassword(e.target.value)} required minLength={8} placeholder="Min. 8 characters" />
+      <div className="field">
+        <label htmlFor="email" className="field-label">Email</label>
+        <input
+          id="email"
+          type="email"
+          value={email}
+          onChange={e => setEmail(e.target.value)}
+          required
+          autoFocus
+          placeholder="you@example.com"
+          className="input"
+        />
       </div>
-      <div className="space-y-2">
-        <Label htmlFor="currency">Currency</Label>
+      <div className="field">
+        <label htmlFor="password" className="field-label">Password</label>
+        <input
+          id="password"
+          type="password"
+          value={password}
+          onChange={e => setPassword(e.target.value)}
+          required
+          minLength={8}
+          placeholder="Min. 8 characters"
+          className="input"
+        />
+      </div>
+      <div className="field">
+        <label htmlFor="currency" className="field-label">Currency</label>
         <select
           id="currency"
           value={currency}
           onChange={e => setCurrency(e.target.value)}
-          className="w-full border border-stone-200 rounded-md px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-stone-900">
+          className="input select-field">
           {CURRENCIES.map(c => (
             <option key={c.value} value={c.value}>{c.label}</option>
           ))}
         </select>
       </div>
-      {error && <p className="text-sm text-red-500 bg-red-50 px-3 py-2 rounded-lg">{error}</p>}
-      <Button type="submit" className="w-full" disabled={loading}>
+      {error && (
+        <p style={{ fontSize: 12.5, color: 'var(--neg)', background: 'oklch(0.96 0.02 25)', border: '1px solid oklch(0.88 0.05 25)', borderRadius: 'var(--r-md)', padding: '6px 10px' }}>
+          {error}
+        </p>
+      )}
+      <button type="submit" className="btn btn-primary" disabled={loading} style={{ width: '100%', justifyContent: 'center', padding: '8px 10px', fontSize: 13 }}>
         {loading ? 'Creating account…' : 'Create account'}
-      </Button>
-      <p className="text-sm text-center text-stone-500">
+      </button>
+      <p style={{ textAlign: 'center', fontSize: 12.5, color: 'var(--muted)' }}>
         Already have an account?{' '}
-        <Link href="/login" className="hover:text-stone-900 underline underline-offset-4">Sign in</Link>
+        <Link href="/login" style={{ color: 'var(--muted)', borderBottom: '1px solid var(--line-2)' }}>Sign in</Link>
       </p>
     </form>
   )

@@ -109,7 +109,19 @@ export interface Budget extends SyncMeta {
   end_date: string | null
   rollover_enabled: boolean
   rollover_balance: number
+  last_rollover_month: string | null
   group_id: string | null
+}
+
+export interface GroupInvitation {
+  id: string
+  token: string
+  group_id: string
+  created_by: string
+  expires_at: string
+  accepted_at: string | null
+  accepted_by: string | null
+  created_at: string
 }
 
 export interface SyncQueueItem {

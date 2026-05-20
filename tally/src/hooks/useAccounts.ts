@@ -4,6 +4,36 @@ import { enqueue } from '@/lib/sync/queue'
 import { nanoid } from 'nanoid'
 import type { Account } from '@/types'
 
+export function useAccountBalances(userId: string | null | undefined): Record<string, number> | undefined {
+  return useLiveQuery(async () => {
+    if (!userId) return {}
+    const [accounts, transactions] = await Promise.all([
+      db.accounts
+        .where('user_id').equals(userId)
+        .and(a => a.deleted_at === null && a.archived_at === null)
+        .toArray(),
+      db.transactions
+        .where('user_id').equals(userId)
+        .and(t => t.deleted_at === null)
+        .toArray(),
+    ])
+    const balances: Record<string, number> = {}
+    for (const acc of accounts) balances[acc.id] = acc.initial_balance
+    for (const tx of transactions) {
+      if (tx.type === 'income') {
+        if (balances[tx.account_id] !== undefined) balances[tx.account_id] += tx.amount
+      } else if (tx.type === 'expense') {
+        if (balances[tx.account_id] !== undefined) balances[tx.account_id] -= tx.amount
+      } else if (tx.type === 'transfer') {
+        if (balances[tx.account_id] !== undefined) balances[tx.account_id] -= tx.amount
+        if (tx.to_account_id && balances[tx.to_account_id] !== undefined)
+          balances[tx.to_account_id] += tx.amount
+      }
+    }
+    return balances
+  }, [userId])
+}
+
 export function useAccounts(userId: string | null | undefined) {
   return useLiveQuery<Account[]>(
     () => userId
@@ -46,7 +76,7 @@ export async function createAccount(
   const now = new Date().toISOString()
   const record: Account = {
     ...data,
-    id: nanoid(),
+    id: crypto.randomUUID(),
     client_id: nanoid(),
     created_at: now,
     updated_at: now,

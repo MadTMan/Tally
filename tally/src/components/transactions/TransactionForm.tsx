@@ -1,14 +1,11 @@
 'use client'
 import { useState, useEffect } from 'react'
-import { createTransaction, softDeleteTransaction } from '@/hooks/useTransactions'
-import { useWallets } from '@/hooks/useAccounts'
+import { createTransaction, updateTransaction, softDeleteTransaction } from '@/hooks/useTransactions'
+import { useAccounts } from '@/hooks/useAccounts'
 import { CategoryPicker } from '@/components/categories/CategoryPicker'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { cn } from '@/lib/utils'
 import { toast } from 'sonner'
 import { format } from 'date-fns'
-import type { TransactionType } from '@/types'
+import type { Transaction, TransactionType } from '@/types'
 
 const TYPES: { value: TransactionType; label: string }[] = [
   { value: 'expense',  label: 'Expense' },
@@ -16,36 +13,64 @@ const TYPES: { value: TransactionType; label: string }[] = [
   { value: 'transfer', label: 'Transfer' },
 ]
 
+const LS_KEY = 'tally_tx_defaults'
+
+function loadDefaults(): Record<string, string> {
+  try { return JSON.parse(localStorage.getItem(LS_KEY) ?? '{}') }
+  catch { return {} }
+}
+
 interface Props {
   userId: string
   currency?: string
+  transaction?: Transaction
   onSuccess?: () => void
+  onCancel?: () => void
 }
 
-export function TransactionForm({ userId, currency = 'BDT', onSuccess }: Props) {
-  const [type, setType] = useState<TransactionType>('expense')
-  const [amount, setAmount] = useState('')
-  const [categoryId, setCategoryId] = useState<string | null>(null)
-  const [accountId, setAccountId] = useState<string | null>(null)
-  const [toAccountId, setToAccountId] = useState<string | null>(null)
-  const [note, setNote] = useState('')
-  const [date, setDate] = useState(format(new Date(), 'yyyy-MM-dd'))
+export function TransactionForm({ userId, currency = 'BDT', transaction, onSuccess, onCancel }: Props) {
+  const isEdit = !!transaction
+  const defaults = isEdit ? {} : (typeof window !== 'undefined' ? loadDefaults() : {})
+
+  const [type, setType] = useState<TransactionType>(transaction?.type ?? (defaults.type as TransactionType) ?? 'expense')
+  const [amount, setAmount] = useState(transaction ? String(transaction.amount) : '')
+  const [categoryId, setCategoryId] = useState<string | null>(transaction?.category_id ?? null)
+  const [accountId, setAccountId] = useState<string | null>(transaction?.account_id ?? null)
+  const [toAccountId, setToAccountId] = useState<string | null>(transaction?.to_account_id ?? null)
+  const [note, setNote] = useState(transaction?.note ?? '')
+  const [date, setDate] = useState(transaction?.date ?? format(new Date(), 'yyyy-MM-dd'))
+  const [fee, setFee] = useState('')
   const [saving, setSaving] = useState(false)
+  const [deleting, setDeleting] = useState(false)
 
-  const wallets = useWallets(userId)
+  const accounts = useAccounts(userId)
+  const wallets = accounts?.filter(a => a.account_class === 'wallet')
+  const liabilities = accounts?.filter(a => a.account_class === 'liability')
 
+  // Set default account from localStorage or first wallet
   useEffect(() => {
-    if (wallets?.length && !accountId) {
-      setAccountId(wallets[0].id)
+    if (accounts?.length && !accountId) {
+      const savedId = defaults.accountId
+      const match = savedId ? accounts.find(a => a.id === savedId) : null
+      const fallback = accounts.find(a => a.account_class === 'wallet') ?? accounts[0]
+      setAccountId((match ?? fallback).id)
     }
-  }, [wallets, accountId])
+  }, [accounts]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Restore last-used category for this type
+  useEffect(() => {
+    if (!isEdit && !categoryId) {
+      const saved = defaults[`categoryId_${type}`]
+      if (saved) setCategoryId(saved)
+    }
+  }, [type]) // eslint-disable-line react-hooks/exhaustive-deps
 
   async function handleSave() {
     if (!accountId || !amount || parseFloat(amount) <= 0) return
     if (type === 'transfer' && !toAccountId) return
     setSaving(true)
 
-    const tx = await createTransaction({
+    const payload = {
       type,
       amount: parseFloat(amount),
       account_id: accountId,
@@ -53,133 +78,210 @@ export function TransactionForm({ userId, currency = 'BDT', onSuccess }: Props) 
       category_id: type !== 'transfer' ? categoryId : null,
       note: note.trim() || null,
       date,
-      group_expense_id: null,
-      user_id: userId,
-    })
+    }
 
-    setSaving(false)
+    if (isEdit) {
+      const prev = { ...transaction }
+      await updateTransaction(transaction.id, payload)
+      setSaving(false)
+      onSuccess?.()
+      toast('Transaction updated', {
+        action: {
+          label: 'Undo',
+          onClick: () => updateTransaction(transaction.id, {
+            type: prev.type, amount: prev.amount, account_id: prev.account_id,
+            to_account_id: prev.to_account_id, category_id: prev.category_id,
+            note: prev.note, date: prev.date,
+          }),
+        },
+      })
+    } else {
+      const tx = await createTransaction({ ...payload, group_expense_id: null, user_id: userId })
+
+      // If transfer has a fee, create a separate expense transaction
+      const feeAmt = parseFloat(fee)
+      if (type === 'transfer' && feeAmt > 0) {
+        await createTransaction({
+          type: 'expense', amount: feeAmt, account_id: accountId,
+          to_account_id: null, category_id: null,
+          note: 'Transfer fee', date, group_expense_id: null, user_id: userId,
+        })
+      }
+
+      // Persist last-used defaults
+      localStorage.setItem(LS_KEY, JSON.stringify({
+        type,
+        accountId,
+        [`categoryId_${type}`]: categoryId,
+      }))
+
+      setSaving(false)
+      onSuccess?.()
+      const acct = accounts?.find(a => a.id === accountId)?.name ?? 'Account'
+      toast('Transaction saved', {
+        description: `${acct} · ${format(new Date(date), 'MMM d')}`,
+        action: { label: 'Undo', onClick: () => softDeleteTransaction(tx.id) },
+      })
+    }
+  }
+
+  async function handleDelete() {
+    if (!transaction) return
+    setDeleting(true)
+    await softDeleteTransaction(transaction.id)
+    setDeleting(false)
     onSuccess?.()
-
-    const wallet = wallets?.find(w => w.id === accountId)?.name ?? 'Account'
-    toast('Transaction saved', {
-      description: `${wallet} · ${format(new Date(date), 'MMM d')}`,
-      action: {
-        label: 'Undo',
-        onClick: () => softDeleteTransaction(tx.id),
-      },
-    })
+    toast('Transaction deleted')
   }
 
   return (
-    <div className="flex flex-col gap-4 pt-2">
+    <>
       {/* Type selector */}
-      <div className="flex bg-stone-100 rounded-xl p-1 gap-1">
+      <div className="cmd-type-row">
         {TYPES.map(t => (
-          <button
-            key={t.value}
-            type="button"
-            onClick={() => setType(t.value)}
-            className={cn(
-              'flex-1 py-1.5 text-sm rounded-lg font-medium transition-all',
-              type === t.value ? 'bg-white shadow-sm text-stone-900' : 'text-stone-500 hover:text-stone-700'
-            )}>
+          <button key={t.value} type="button" onClick={() => setType(t.value)} className={type === t.value ? 'on' : ''}>
             {t.label}
           </button>
         ))}
       </div>
 
-      {/* Amount — large and prominent */}
-      <div className="text-center py-2">
-        <div className="flex items-baseline justify-center gap-2">
-          <span className="text-2xl text-stone-400 font-light">{currency}</span>
+      {/* Amount */}
+      <div className="cmd-amount">
+        <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
+          <span style={{ fontFamily: 'var(--font-instrument-serif), Times New Roman, serif', fontStyle: 'italic', fontSize: 22, color: 'var(--muted)', position: 'relative', top: -8 }}>
+            {currency}
+          </span>
           <input
             type="number"
             value={amount}
             onChange={e => setAmount(e.target.value)}
             placeholder="0"
-            className="text-5xl font-semibold text-center bg-transparent border-none outline-none w-48 placeholder-stone-300"
+            className="amount-input"
             autoFocus
             inputMode="decimal"
             min="0"
             step="any"
+            style={{ flex: 1 }}
           />
         </div>
       </div>
 
-      {/* Category picker (not for transfers) */}
+      {/* Category */}
       {type !== 'transfer' && (
-        <CategoryPicker userId={userId} value={categoryId} onChange={setCategoryId} />
+        <div className="cmd-row">
+          <span className="cmd-row-label">Category</span>
+          <div className="cmd-row-val">
+            <CategoryPicker userId={userId} value={categoryId} onChange={setCategoryId} />
+          </div>
+        </div>
       )}
 
-      {/* Wallet selector */}
-      <div>
-        <p className="text-xs font-medium text-stone-400 mb-2">
-          {type === 'transfer' ? 'FROM' : 'WALLET'}
-        </p>
-        <div className="flex flex-wrap gap-2">
+      {/* Wallet / From — expenses include liabilities (credit cards) */}
+      <div className="cmd-row">
+        <span className="cmd-row-label">{type === 'transfer' ? 'From' : 'Wallet'}</span>
+        <div className="cmd-row-val">
           {wallets?.map(w => (
-            <button
-              key={w.id}
-              type="button"
-              onClick={() => setAccountId(w.id)}
-              className={cn(
-                'px-3 py-1.5 rounded-full text-sm border transition-all',
-                accountId === w.id
-                  ? 'bg-stone-900 text-white border-stone-900'
-                  : 'border-stone-200 text-stone-600 hover:border-stone-400 bg-white'
-              )}>
+            <button key={w.id} type="button" onClick={() => setAccountId(w.id)} className={`chip${accountId === w.id ? ' on' : ''}`}>
               {w.name}
             </button>
           ))}
+          {type === 'expense' && liabilities && liabilities.length > 0 && (
+            <>
+              <span style={{ color: 'var(--muted-2)', fontSize: 11, padding: '0 2px' }}>|</span>
+              {liabilities.map(l => (
+                <button key={l.id} type="button" onClick={() => setAccountId(l.id)} className={`chip${accountId === l.id ? ' on' : ''}`}>
+                  {l.name}
+                </button>
+              ))}
+            </>
+          )}
         </div>
       </div>
 
-      {/* To account (transfer only) */}
+      {/* To (transfer only) */}
       {type === 'transfer' && (
-        <div>
-          <p className="text-xs font-medium text-stone-400 mb-2">TO</p>
-          <div className="flex flex-wrap gap-2">
-            {wallets?.filter(w => w.id !== accountId).map(w => (
-              <button
-                key={w.id}
-                type="button"
-                onClick={() => setToAccountId(w.id)}
-                className={cn(
-                  'px-3 py-1.5 rounded-full text-sm border transition-all',
-                  toAccountId === w.id
-                    ? 'bg-stone-900 text-white border-stone-900'
-                    : 'border-stone-200 text-stone-600 hover:border-stone-400 bg-white'
-                )}>
-                {w.name}
+        <div className="cmd-row">
+          <span className="cmd-row-label">To</span>
+          <div className="cmd-row-val">
+            {accounts?.filter(a => a.id !== accountId).map(a => (
+              <button key={a.id} type="button" onClick={() => setToAccountId(a.id)} className={`chip${toAccountId === a.id ? ' on' : ''}`}>
+                {a.name}
               </button>
             ))}
           </div>
         </div>
       )}
 
-      {/* Note + Date row */}
-      <div className="flex gap-2">
-        <Input
-          placeholder="Note (optional)"
-          value={note}
-          onChange={e => setNote(e.target.value)}
-          className="flex-1 bg-white"
-        />
-        <Input
-          type="date"
-          value={date}
-          onChange={e => setDate(e.target.value)}
-          className="w-36 bg-white"
-        />
+      {/* Transfer fee (new transfers only) */}
+      {type === 'transfer' && !isEdit && (
+        <div className="cmd-row">
+          <span className="cmd-row-label">Fee</span>
+          <div className="cmd-row-val" style={{ flex: 1 }}>
+            <input
+              type="number"
+              value={fee}
+              onChange={e => setFee(e.target.value)}
+              placeholder="0 (optional)"
+              className="input"
+              inputMode="decimal"
+              min="0"
+              step="any"
+              style={{ flex: 1 }}
+            />
+          </div>
+        </div>
+      )}
+
+      {/* Note */}
+      <div className="cmd-row">
+        <span className="cmd-row-label">Note</span>
+        <div className="cmd-row-val" style={{ flex: 1 }}>
+          <input
+            type="text"
+            value={note}
+            onChange={e => setNote(e.target.value)}
+            placeholder="Optional"
+            className="input"
+            style={{ flex: 1 }}
+          />
+        </div>
       </div>
 
-      <Button
-        type="button"
-        onClick={handleSave}
-        disabled={!amount || parseFloat(amount) <= 0 || saving}
-        className="w-full h-12 text-base font-medium">
-        {saving ? 'Saving…' : 'Save'}
-      </Button>
-    </div>
+      {/* Date */}
+      <div className="cmd-row">
+        <span className="cmd-row-label">Date</span>
+        <div className="cmd-row-val">
+          <input
+            type="date"
+            value={date}
+            onChange={e => setDate(e.target.value)}
+            className="input"
+            style={{ width: 'auto' }}
+          />
+        </div>
+      </div>
+
+      {/* Footer */}
+      <div className="cmd-foot">
+        <div>
+          {isEdit && (
+            <button type="button" onClick={handleDelete} disabled={deleting} className="btn" style={{ fontSize: 12.5, color: 'var(--neg)', borderColor: 'var(--neg)' }}>
+              {deleting ? 'Deleting…' : 'Delete'}
+            </button>
+          )}
+        </div>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <button type="button" onClick={onCancel} className="btn btn-ghost" style={{ fontSize: 12.5 }}>Cancel</button>
+          <button
+            type="button"
+            onClick={handleSave}
+            disabled={!amount || parseFloat(amount) <= 0 || saving}
+            className="btn btn-primary"
+            style={{ fontSize: 12.5 }}>
+            {saving ? 'Saving…' : isEdit ? 'Update' : 'Save transaction'}
+          </button>
+        </div>
+      </div>
+    </>
   )
 }

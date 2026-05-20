@@ -1,73 +1,143 @@
 'use client'
 import { useState } from 'react'
 import { useUser } from '@/hooks/useUser'
-import { useWallets, useLiabilities } from '@/hooks/useAccounts'
-import { Plus } from 'lucide-react'
-import { Button } from '@/components/ui/button'
+import { useWallets, useLiabilities, useAccountBalances } from '@/hooks/useAccounts'
+import { AccountForm } from '@/components/accounts/AccountForm'
+import type { Account } from '@/types'
 
 export default function WalletsPage() {
   const { user } = useUser()
   const wallets = useWallets(user?.id)
   const liabilities = useLiabilities(user?.id)
+  const balances = useAccountBalances(user?.id)
+  const currency = (user?.user_metadata?.currency as string) ?? 'BDT'
+  const [formOpen, setFormOpen] = useState(false)
+  const [editingAccount, setEditingAccount] = useState<Account | null>(null)
 
-  const totalWallets = wallets?.reduce((s, w) => s + w.initial_balance, 0) ?? 0
-  const totalLiabilities = liabilities?.reduce((s, l) => s + l.initial_balance, 0) ?? 0
-  const netWorth = totalWallets - totalLiabilities
+  const totalWallets = wallets?.reduce((s, w) => s + (balances?.[w.id] ?? w.initial_balance), 0) ?? 0
+  const totalLiabilities = liabilities?.reduce((s, l) => s + (balances?.[l.id] ?? l.initial_balance), 0) ?? 0
+  const netWorth = totalWallets + totalLiabilities  // totalLiabilities is negative (expenses reduce liability balance)
+
+  function openEdit(account: Account) {
+    setEditingAccount(account)
+    setFormOpen(true)
+  }
+
+  function closeForm() {
+    setFormOpen(false)
+    setEditingAccount(null)
+  }
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-xl font-semibold">Accounts</h1>
-        <Button size="sm" variant="outline" className="gap-1">
-          <Plus size={14} /> Add
-        </Button>
-      </div>
-
-      {/* Net worth */}
-      <div className="bg-black text-white rounded-2xl p-5">
-        <p className="text-xs text-white/60 uppercase tracking-wide">Net worth</p>
-        <p className="text-3xl font-semibold mt-1">{netWorth.toLocaleString()}</p>
-        <div className="flex gap-4 mt-3 text-xs text-white/60">
-          <span>Wallets: {totalWallets.toLocaleString()}</span>
-          <span>Owed: −{totalLiabilities.toLocaleString()}</span>
+    <div className="page">
+      <div className="page-header">
+        <div>
+          <h1 className="page-title">Accounts</h1>
+          <p className="page-sub">Wallets, cards, and liabilities</p>
+        </div>
+        <div className="page-actions">
+          <button className="btn btn-primary" style={{ gap: 6 }} onClick={() => setFormOpen(true)}>
+            <span style={{ fontSize: 15, lineHeight: 1 }}>+</span> Add account
+          </button>
         </div>
       </div>
 
-      {/* Wallets */}
-      <section>
-        <h2 className="text-xs font-semibold text-stone-400 uppercase tracking-wide mb-2">Wallets</h2>
-        {!wallets?.length && (
-          <p className="text-sm text-stone-400 py-4 text-center">No wallets yet</p>
-        )}
-        <div className="space-y-2">
-          {wallets?.map(w => (
-            <div key={w.id} className="bg-white border border-stone-100 rounded-xl px-4 py-3 flex justify-between items-center">
-              <div>
-                <p className="font-medium text-sm">{w.name}</p>
-                <p className="text-xs text-stone-400 capitalize">{w.type.replace('_', ' ')}</p>
-              </div>
-              <p className="font-semibold text-sm tabular-nums">{w.initial_balance.toLocaleString()}</p>
-            </div>
-          ))}
+      {/* Net worth hero */}
+      <div className="surface surface-pad" style={{ marginBottom: 24 }}>
+        <p className="stat-label">Net Worth</p>
+        <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, marginTop: 6 }}>
+          <span className="hero-currency">{currency}</span>
+          <span className="hero-amt">{netWorth.toLocaleString()}</span>
         </div>
-      </section>
-
-      {/* Liabilities */}
-      {(liabilities?.length ?? 0) > 0 && (
-        <section>
-          <h2 className="text-xs font-semibold text-stone-400 uppercase tracking-wide mb-2">Liabilities</h2>
-          <div className="space-y-2">
-            {liabilities?.map(l => (
-              <div key={l.id} className="bg-white border border-red-100 rounded-xl px-4 py-3 flex justify-between items-center">
-                <div>
-                  <p className="font-medium text-sm">{l.name}</p>
-                  <p className="text-xs text-stone-400 capitalize">{l.type.replace('_', ' ')}</p>
-                </div>
-                <p className="font-semibold text-sm text-red-500 tabular-nums">−{l.initial_balance.toLocaleString()}</p>
-              </div>
-            ))}
+        <div style={{ marginTop: 12, display: 'flex', gap: 20, borderTop: '1px solid var(--line)', paddingTop: 12 }}>
+          <div>
+            <span className="stat-label">Assets</span>
+            <p className="amt pos" style={{ fontSize: 15, marginTop: 2 }}>{totalWallets.toLocaleString()}</p>
           </div>
-        </section>
+          <div>
+            <span className="stat-label">Liabilities</span>
+            <p className="amt neg" style={{ fontSize: 15, marginTop: 2 }}>−{Math.abs(totalLiabilities).toLocaleString()}</p>
+          </div>
+        </div>
+      </div>
+
+      {/* Wallets table */}
+      <div style={{ marginBottom: 24 }}>
+        <div className="sb-section-head" style={{ paddingLeft: 0, marginBottom: 8 }}>Wallets</div>
+        {!wallets?.length ? (
+          <div className="surface">
+            <div className="empty">
+              <div className="empty-glyph" />
+              <p style={{ fontSize: 13.5 }}>No wallets yet</p>
+            </div>
+          </div>
+        ) : (
+          <div className="surface">
+            <table className="tbl">
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Type</th>
+                  <th className="tbl-amount">Balance</th>
+                </tr>
+              </thead>
+              <tbody>
+                {wallets.map(w => {
+                  const bal = balances?.[w.id] ?? w.initial_balance
+                  return (
+                  <tr key={w.id} onClick={() => openEdit(w)} style={{ cursor: 'pointer' }}>
+                    <td style={{ fontWeight: 500 }}>{w.name}</td>
+                    <td>
+                      <span className="tag">{w.type.replace('_', ' ')}</span>
+                    </td>
+                    <td className={`tbl-amount amt ${bal < 0 ? 'neg' : 'zero'}`}>{bal.toLocaleString()}</td>
+                  </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {/* Liabilities table */}
+      {(liabilities?.length ?? 0) > 0 && (
+        <div>
+          <div className="sb-section-head" style={{ paddingLeft: 0, marginBottom: 8 }}>Liabilities</div>
+          <div className="surface">
+            <table className="tbl">
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Type</th>
+                  <th className="tbl-amount">Balance</th>
+                </tr>
+              </thead>
+              <tbody>
+                {liabilities!.map(l => {
+                  const bal = balances?.[l.id] ?? l.initial_balance
+                  return (
+                  <tr key={l.id} onClick={() => openEdit(l)} style={{ cursor: 'pointer' }}>
+                    <td style={{ fontWeight: 500 }}>{l.name}</td>
+                    <td>
+                      <span className="tag">{l.type.replace('_', ' ')}</span>
+                    </td>
+                    <td className="tbl-amount amt neg">−{Math.abs(bal).toLocaleString()}</td>
+                  </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+      {formOpen && user && (
+        <AccountForm
+          userId={user.id}
+          currency={currency}
+          account={editingAccount ?? undefined}
+          onClose={closeForm}
+        />
       )}
     </div>
   )

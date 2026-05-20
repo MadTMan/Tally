@@ -3,9 +3,6 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 
 export default function LoginPage() {
   const router = useRouter()
@@ -14,7 +11,7 @@ export default function LoginPage() {
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
 
-  async function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: { preventDefault(): void }) {
     e.preventDefault()
     setLoading(true)
     setError(null)
@@ -30,23 +27,47 @@ export default function LoginPage() {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4 bg-white rounded-2xl border border-stone-200 p-6">
-      <div className="space-y-2">
-        <Label htmlFor="email">Email</Label>
-        <Input id="email" type="email" value={email} onChange={e => setEmail(e.target.value)} required autoFocus placeholder="you@example.com" />
+    <form onSubmit={handleSubmit} className="surface surface-pad" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <div style={{ marginBottom: 2 }}>
+        <p style={{ fontSize: 15, fontWeight: 500, letterSpacing: '-0.01em' }}>Sign in</p>
+        <p style={{ fontSize: 12.5, color: 'var(--muted)', marginTop: 2 }}>Welcome back</p>
       </div>
-      <div className="space-y-2">
-        <Label htmlFor="password">Password</Label>
-        <Input id="password" type="password" value={password} onChange={e => setPassword(e.target.value)} required placeholder="••••••••" />
+      <div className="field">
+        <label htmlFor="email" className="field-label">Email</label>
+        <input
+          id="email"
+          type="email"
+          value={email}
+          onChange={e => setEmail(e.target.value)}
+          required
+          autoFocus
+          placeholder="you@example.com"
+          className="input"
+        />
       </div>
-      {error && <p className="text-sm text-red-500 bg-red-50 px-3 py-2 rounded-lg">{error}</p>}
-      <Button type="submit" className="w-full" disabled={loading}>
+      <div className="field">
+        <label htmlFor="password" className="field-label">Password</label>
+        <input
+          id="password"
+          type="password"
+          value={password}
+          onChange={e => setPassword(e.target.value)}
+          required
+          placeholder="••••••••"
+          className="input"
+        />
+      </div>
+      {error && (
+        <p style={{ fontSize: 12.5, color: 'var(--neg)', background: 'oklch(0.96 0.02 25)', border: '1px solid oklch(0.88 0.05 25)', borderRadius: 'var(--r-md)', padding: '6px 10px' }}>
+          {error}
+        </p>
+      )}
+      <button type="submit" className="btn btn-primary" disabled={loading} style={{ width: '100%', justifyContent: 'center', padding: '8px 10px', fontSize: 13 }}>
         {loading ? 'Signing in…' : 'Sign in'}
-      </Button>
-      <div className="text-sm text-center text-stone-500 space-x-2">
-        <Link href="/forgot-password" className="hover:text-stone-900 underline underline-offset-4">Forgot password?</Link>
-        <span>·</span>
-        <Link href="/signup" className="hover:text-stone-900 underline underline-offset-4">Create account</Link>
+      </button>
+      <div style={{ display: 'flex', justifyContent: 'center', gap: 16, fontSize: 12.5, color: 'var(--muted)' }}>
+        <Link href="/forgot-password" style={{ color: 'var(--muted)', borderBottom: '1px solid var(--line-2)' }}>Forgot password?</Link>
+        <Link href="/signup" style={{ color: 'var(--muted)', borderBottom: '1px solid var(--line-2)' }}>Create account</Link>
       </div>
     </form>
   )

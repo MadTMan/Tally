@@ -1,6 +1,6 @@
 import { db } from '@/lib/db'
 import type { Budget } from '@/types'
-import { startOfMonth, endOfMonth, differenceInDays, parseISO } from 'date-fns'
+import { startOfMonth, endOfMonth, differenceInDays, parseISO, format } from 'date-fns'
 
 export async function computeBudgetSpend(budget: Budget): Promise<number> {
   const now = new Date()
@@ -40,12 +40,8 @@ export function getRemainingBudget(budget: Budget, spent: number) {
 }
 
 export async function processMonthlyRollover(userId: string): Promise<void> {
-  const STORAGE_KEY = `tally_rollover_last_run_${userId}`
-  const lastRun = localStorage.getItem(STORAGE_KEY)
   const now = new Date()
-  const thisMonthKey = `${now.getFullYear()}-${now.getMonth()}`
-
-  if (lastRun === thisMonthKey) return
+  const thisMonthKey = format(now, 'yyyy-MM')
 
   const budgets = await db.budgets
     .where('user_id').equals(userId)
@@ -53,6 +49,9 @@ export async function processMonthlyRollover(userId: string): Promise<void> {
     .toArray()
 
   for (const budget of budgets) {
+    // Skip if rollover already ran this month on any device (persisted in DB)
+    if (budget.last_rollover_month === thisMonthKey) continue
+
     const lastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1)
     const lastPeriodStart = startOfMonth(lastMonth).toISOString().split('T')[0]
     const lastPeriodEnd = endOfMonth(lastMonth).toISOString().split('T')[0]
@@ -76,9 +75,8 @@ export async function processMonthlyRollover(userId: string): Promise<void> {
 
     await db.budgets.update(budget.id, {
       rollover_balance: newRollover,
+      last_rollover_month: thisMonthKey,
       updated_at: now.toISOString(),
     })
   }
-
-  localStorage.setItem(STORAGE_KEY, thisMonthKey)
 }

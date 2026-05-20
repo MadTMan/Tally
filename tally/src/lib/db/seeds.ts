@@ -1,4 +1,5 @@
 import { db } from './index'
+import { enqueue } from '@/lib/sync/queue'
 import type { Category } from '@/types'
 import { nanoid } from 'nanoid'
 
@@ -25,7 +26,7 @@ export async function seedDefaultCategories(userId: string) {
   const now = new Date().toISOString()
   const categories: Category[] = DEFAULT_CATEGORIES.map(c => ({
     ...c,
-    id: nanoid(),
+    id: crypto.randomUUID(),
     client_id: nanoid(),
     user_id: userId,
     parent_id: null,
@@ -36,4 +37,7 @@ export async function seedDefaultCategories(userId: string) {
   }))
 
   await db.categories.bulkAdd(categories)
+  for (const cat of categories) {
+    await enqueue('categories', cat.id, 'insert', cat as unknown as Record<string, unknown>)
+  }
 }

@@ -35,7 +35,7 @@ export async function createTransaction(
   const now = new Date().toISOString()
   const record: Transaction = {
     ...data,
-    id: nanoid(),
+    id: crypto.randomUUID(),
     client_id: nanoid(),
     created_at: now,
     updated_at: now,
@@ -45,6 +45,13 @@ export async function createTransaction(
   await db.transactions.add(record)
   await enqueue('transactions', record.id, 'insert', record as unknown as Record<string, unknown>)
   return record
+}
+
+export async function updateTransaction(id: string, changes: Partial<Omit<Transaction, 'id' | 'client_id' | 'created_at' | 'version'>>) {
+  const now = new Date().toISOString()
+  await db.transactions.update(id, { ...changes, updated_at: now })
+  const full = await db.transactions.get(id)
+  if (full) await enqueue('transactions', id, 'update', full as unknown as Record<string, unknown>)
 }
 
 export async function softDeleteTransaction(id: string) {

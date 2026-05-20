@@ -1,6 +1,8 @@
 'use client'
 import { useCallback, useEffect } from 'react'
 import { syncEngine } from '@/lib/sync/engine'
+import { processMonthlyRollover } from '@/lib/utils/budgets'
+import { createClient } from '@/lib/supabase/client'
 import { useAppStore } from '@/lib/store'
 
 export function SyncProvider({ children }: { children: React.ReactNode }) {
@@ -10,6 +12,10 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
     setSyncStatus('syncing')
     try {
       await syncEngine.sync()
+      // Check if monthly budget rollover needs to run (guards internally via last_rollover_month)
+      const supabase = createClient()
+      const { data: { user } } = await supabase.auth.getUser()
+      if (user) await processMonthlyRollover(user.id)
       setLastSyncedAt(new Date().toISOString())
       setSyncStatus('idle')
     } catch {

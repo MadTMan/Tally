@@ -1,7 +1,6 @@
 'use client'
-import { useState } from 'react'
-import { Plus } from 'lucide-react'
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
+import { useState, useEffect } from 'react'
+import { X } from 'lucide-react'
 import { TransactionForm } from './TransactionForm'
 import { useUser } from '@/hooks/useUser'
 
@@ -9,26 +8,44 @@ export function QuickAddFAB() {
   const [open, setOpen] = useState(false)
   const { user } = useUser()
 
-  if (!user) return null
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      const tag = (e.target as HTMLElement).tagName
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
+      if (e.key === 'n' || e.key === 'N') setOpen(true)
+      if (e.key === 'Escape') setOpen(false)
+    }
+    function onOpenEvent() { setOpen(true) }
+    window.addEventListener('keydown', onKey)
+    window.addEventListener('tally:open-new-txn', onOpenEvent)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      window.removeEventListener('tally:open-new-txn', onOpenEvent)
+    }
+  }, [])
+
+  if (!user || !open) return null
 
   return (
-    <>
-      <button
-        onClick={() => setOpen(true)}
-        className="fixed bottom-20 right-4 md:bottom-8 md:right-8 w-14 h-14 bg-black text-white rounded-full shadow-lg shadow-black/20 flex items-center justify-center z-30 hover:bg-stone-800 active:scale-95 transition-all"
-        aria-label="Add transaction">
-        <Plus size={24} strokeWidth={2.5} />
-      </button>
-      <Sheet open={open} onOpenChange={setOpen}>
-        <SheetContent side="bottom" className="h-[92dvh] rounded-t-3xl px-4 pb-8">
-          <SheetHeader className="mb-2">
-            <SheetTitle className="text-left">New transaction</SheetTitle>
-          </SheetHeader>
-          <div className="overflow-y-auto h-full pb-4">
-            <TransactionForm userId={user.id} currency={(user.user_metadata?.currency as string) ?? 'BDT'} onSuccess={() => setOpen(false)} />
-          </div>
-        </SheetContent>
-      </Sheet>
-    </>
+    <div
+      className="cmd-overlay"
+      onClick={e => { if (e.target === e.currentTarget) setOpen(false) }}>
+      <div className="cmd">
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 14px 0' }}>
+          <span style={{ fontSize: 12.5, color: 'var(--muted)', fontWeight: 500 }}>New transaction</span>
+          <button
+            onClick={() => setOpen(false)}
+            style={{ color: 'var(--muted)', display: 'flex', alignItems: 'center' }}>
+            <X size={14} />
+          </button>
+        </div>
+        <TransactionForm
+          userId={user.id}
+          currency={(user.user_metadata?.currency as string) ?? 'BDT'}
+          onSuccess={() => setOpen(false)}
+          onCancel={() => setOpen(false)}
+        />
+      </div>
+    </div>
   )
 }
