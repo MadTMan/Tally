@@ -1,16 +1,19 @@
 'use client'
 import { useEffect, useState } from 'react'
-import type { User } from '@supabase/supabase-js'
 import { createClient } from '@/lib/supabase/client'
+import { useAppStore } from '@/lib/store'
 
 export function useUser() {
-  const [user, setUser] = useState<User | null>(null)
-  const [loading, setLoading] = useState(true)
+  const { user, setUser } = useAppStore()
+  // Start as loading only if we don't have a cached user yet
+  const [loading, setLoading] = useState(!user)
 
   useEffect(() => {
     const supabase = createClient()
-    supabase.auth.getUser().then(({ data }) => {
-      setUser(data.user)
+
+    // getSession reads from localStorage — no network call, instant
+    supabase.auth.getSession().then(({ data }) => {
+      setUser(data.session?.user ?? null)
       setLoading(false)
     })
 
@@ -19,7 +22,7 @@ export function useUser() {
     })
 
     return () => subscription.unsubscribe()
-  }, [])
+  }, [setUser])
 
   return { user, loading }
 }

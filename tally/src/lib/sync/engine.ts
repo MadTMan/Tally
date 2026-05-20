@@ -16,22 +16,28 @@ const SYNCABLE_TABLES = [
 
 type SyncableTable = typeof SYNCABLE_TABLES[number]
 
+const MAX_ATTEMPTS = 5
+const PAGE_SIZE = 500
+
 export class SyncEngine {
   private _supabase: ReturnType<typeof createClient> | null = null
   private get supabase() {
     if (!this._supabase) this._supabase = createClient()
     return this._supabase
   }
-  private isSyncing = false
+  private isPushing = false
+  private isPulling = false
 
   async push() {
-    if (this.isSyncing) return
-    this.isSyncing = true
+    if (this.isPushing) return
+    this.isPushing = true
 
     try {
       const queue = await db.sync_queue.orderBy('created_at').toArray()
+      // Skip items that have exceeded the retry limit
+      const eligible = queue.filter(item => item.attempts < MAX_ATTEMPTS)
 
-      for (const item of queue) {
+      for (const item of eligible) {
         try {
           if (item.operation === 'delete') {
             await this.supabase
@@ -55,41 +61,56 @@ export class SyncEngine {
         }
       }
     } finally {
-      this.isSyncing = false
+      this.isPushing = false
     }
   }
 
   async pull() {
-    const { data: { user } } = await this.supabase.auth.getUser()
-    if (!user) return
+    if (this.isPulling) return
+    this.isPulling = true
 
-    for (const tableName of SYNCABLE_TABLES) {
-      const watermark = await db.watermarks.get(tableName)
-      const since = watermark?.last_pulled_at ?? '1970-01-01T00:00:00.000Z'
+    try {
+      const { data: { user } } = await this.supabase.auth.getUser()
+      if (!user) return
 
-      const { data, error } = await this.supabase
-        .from(tableName)
-        .select('*')
-        .gt('updated_at', since)
+      for (const tableName of SYNCABLE_TABLES) {
+        const watermark = await db.watermarks.get(tableName)
+        const since = watermark?.last_pulled_at ?? '1970-01-01T00:00:00.000Z'
 
-      if (error || !data) continue
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const table = (db as any)[tableName]
+        let from = 0
 
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const table = (db as any)[tableName]
+        while (true) {
+          const { data, error } = await this.supabase
+            .from(tableName)
+            .select('*')
+            .gt('updated_at', since)
+            .order('updated_at', { ascending: true })
+            .range(from, from + PAGE_SIZE - 1)
 
-      for (const row of data) {
-        const local = await table.get(row.id)
-        if (!local) {
-          await table.add(row)
-        } else if (row.updated_at > local.updated_at) {
-          await table.put(row)
+          if (error || !data || data.length === 0) break
+
+          for (const row of data) {
+            const local = await table.get(row.id)
+            if (!local) {
+              await table.add(row)
+            } else if (row.updated_at > local.updated_at) {
+              await table.put(row)
+            }
+          }
+
+          if (data.length < PAGE_SIZE) break
+          from += PAGE_SIZE
         }
-      }
 
-      await db.watermarks.put({
-        table_name: tableName,
-        last_pulled_at: new Date().toISOString(),
-      })
+        await db.watermarks.put({
+          table_name: tableName,
+          last_pulled_at: new Date().toISOString(),
+        })
+      }
+    } finally {
+      this.isPulling = false
     }
   }
 
