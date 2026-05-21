@@ -93,7 +93,8 @@ export function Sidebar() {
           <span style={{ fontWeight: 500 }}>New transaction</span>
           <span className="sb-item-kbd">⌘N</span>
         </button>
-        <button className="sb-item" style={{ color: 'var(--ink-2)', width: '100%', textAlign: 'left' }}>
+        <button className="sb-item" style={{ color: 'var(--ink-2)', width: '100%', textAlign: 'left' }}
+          onClick={() => window.dispatchEvent(new CustomEvent('tally:open-search'))}>
           <span className="sb-item-icon"><Icon name="search" size={14} /></span>
           <span>Search</span>
           <span className="sb-item-kbd">⌘K</span>
@@ -134,7 +135,7 @@ export function Sidebar() {
       {/* More */}
       <div className="sb-section">
         <div className="sb-section-head"><span>More</span></div>
-        <Link href="/settings" className={`sb-item${pathname === '/settings' ? ' active' : ''}`}>
+        <Link href="/categories" className={`sb-item${pathname === '/categories' || pathname.startsWith('/categories/') ? ' active' : ''}`}>
           <span className="sb-item-icon"><Icon name="tag" size={14} /></span>
           <span>Categories</span>
         </Link>

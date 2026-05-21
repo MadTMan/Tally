@@ -2,9 +2,12 @@
 import { useState } from 'react'
 import { X } from 'lucide-react'
 import { useUser } from '@/hooks/useUser'
-import { useBudgetsWithSpend, createBudget, softDeleteBudget } from '@/hooks/useBudgets'
+import { useBudgetsWithSpend, createBudget, softDeleteBudget, updateBudget } from '@/hooks/useBudgets'
 import { useCategories } from '@/hooks/useCategories'
 import { format, endOfMonth, differenceInDays, parseISO } from 'date-fns'
+import type { Budget } from '@/types'
+
+type BudgetEntry = { budget: Budget; spent: number; effective: number }
 
 export default function BudgetsPage() {
   const { user } = useUser()
@@ -12,6 +15,7 @@ export default function BudgetsPage() {
   const categories = useCategories(user?.id)
   const currency = (user?.user_metadata?.currency as string) ?? 'BDT'
 
+  // New budget form
   const [showNew, setShowNew] = useState(false)
   const [budgetName, setBudgetName] = useState('')
   const [budgetAmount, setBudgetAmount] = useState('')
@@ -21,6 +25,15 @@ export default function BudgetsPage() {
   const [budgetStart, setBudgetStart] = useState('')
   const [budgetEnd, setBudgetEnd] = useState('')
   const [saving, setSaving] = useState(false)
+
+  // Edit budget form
+  const [editingBudget, setEditingBudget] = useState<BudgetEntry | null>(null)
+  const [editName, setEditName] = useState('')
+  const [editAmount, setEditAmount] = useState('')
+  const [editCats, setEditCats] = useState<string[]>([])
+  const [editRollover, setEditRollover] = useState(false)
+  const [confirmBudgetSave, setConfirmBudgetSave] = useState(false)
+  const [savingEdit, setSavingEdit] = useState(false)
 
   if (!user) return null
 
@@ -32,6 +45,24 @@ export default function BudgetsPage() {
 
   function toggleCat(id: string) {
     setBudgetCats(prev => prev.includes(id) ? prev.filter(c => c !== id) : [...prev, id])
+  }
+
+  function toggleEditCat(id: string) {
+    setEditCats(prev => prev.includes(id) ? prev.filter(c => c !== id) : [...prev, id])
+  }
+
+  function openEdit(entry: BudgetEntry) {
+    setEditingBudget(entry)
+    setEditName(entry.budget.name)
+    setEditAmount(String(entry.budget.amount))
+    setEditCats(entry.budget.category_ids)
+    setEditRollover(entry.budget.rollover_enabled)
+    setConfirmBudgetSave(false)
+  }
+
+  function closeEdit() {
+    setEditingBudget(null)
+    setConfirmBudgetSave(false)
   }
 
   async function handleCreate() {
@@ -58,6 +89,19 @@ export default function BudgetsPage() {
     setBudgetEnd('')
     setShowNew(false)
     setSaving(false)
+  }
+
+  async function handleUpdate() {
+    if (!editingBudget || !editName.trim() || !editAmount) return
+    setSavingEdit(true)
+    await updateBudget(editingBudget.budget.id, {
+      name: editName.trim(),
+      amount: Math.abs(parseFloat(editAmount)),
+      category_ids: editCats,
+      rollover_enabled: editRollover,
+    })
+    setSavingEdit(false)
+    closeEdit()
   }
 
   return (
@@ -109,7 +153,6 @@ export default function BudgetsPage() {
                         </div>
                       )}
                     </div>
-                    {/* Progress ring via CSS */}
                     <div style={{
                       width: 40, height: 40, borderRadius: '50%', flexShrink: 0,
                       background: `conic-gradient(${over ? 'var(--neg)' : 'var(--ink)'} ${Math.min(pct * 100, 100)}%, var(--line) 0)`,
@@ -139,12 +182,20 @@ export default function BudgetsPage() {
                     </div>
                   </div>
 
-                  <button
-                    className="btn btn-ghost"
-                    style={{ alignSelf: 'flex-end', fontSize: 11, color: 'var(--neg)', padding: '3px 6px' }}
-                    onClick={() => softDeleteBudget(budget.id)}>
-                    Remove
-                  </button>
+                  <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end' }}>
+                    <button
+                      className="btn btn-ghost btn-icon"
+                      style={{ fontSize: 11 }}
+                      onClick={() => openEdit({ budget, spent, effective })}>
+                      Edit
+                    </button>
+                    <button
+                      className="btn btn-ghost"
+                      style={{ alignSelf: 'flex-end', fontSize: 11, color: 'var(--neg)', padding: '3px 6px' }}
+                      onClick={() => softDeleteBudget(budget.id)}>
+                      Remove
+                    </button>
+                  </div>
                 </div>
               )
             })}
@@ -191,13 +242,21 @@ export default function BudgetsPage() {
                     </div>
                     <div style={{ fontSize: 11, color: 'var(--muted)' }}>{remaining >= 0 ? 'remaining' : 'over'}</div>
                   </div>
-                  <button
-                    className="btn btn-ghost btn-icon"
-                    style={{ color: 'var(--neg)', fontSize: 11 }}
-                    onClick={() => softDeleteBudget(budget.id)}
-                    title="Remove budget">
-                    ×
-                  </button>
+                  <div style={{ display: 'flex', gap: 4 }}>
+                    <button
+                      className="btn btn-ghost btn-icon"
+                      style={{ fontSize: 11 }}
+                      onClick={() => openEdit({ budget, spent, effective })}>
+                      Edit
+                    </button>
+                    <button
+                      className="btn btn-ghost btn-icon"
+                      style={{ color: 'var(--neg)', fontSize: 11 }}
+                      onClick={() => softDeleteBudget(budget.id)}
+                      title="Remove budget">
+                      ×
+                    </button>
+                  </div>
                 </div>
               )
             })}
@@ -227,7 +286,6 @@ export default function BudgetsPage() {
               </button>
             </div>
             <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-              {/* Type */}
               <div className="field">
                 <label className="field-label">Type</label>
                 <div className="seg">
@@ -235,8 +293,6 @@ export default function BudgetsPage() {
                   <button className={budgetType === 'temporary' ? 'on' : ''} onClick={() => setBudgetType('temporary')}>One-off</button>
                 </div>
               </div>
-
-              {/* Name */}
               <div className="field">
                 <label className="field-label">Name</label>
                 <input
@@ -247,8 +303,6 @@ export default function BudgetsPage() {
                   autoFocus
                 />
               </div>
-
-              {/* Amount */}
               <div className="field">
                 <label className="field-label">Cap ({currency})</label>
                 <input
@@ -261,8 +315,6 @@ export default function BudgetsPage() {
                   onChange={e => setBudgetAmount(e.target.value)}
                 />
               </div>
-
-              {/* Categories */}
               {(categories ?? []).length > 0 && (
                 <div className="field">
                   <label className="field-label">Categories (leave empty for all)</label>
@@ -278,8 +330,6 @@ export default function BudgetsPage() {
                   </div>
                 </div>
               )}
-
-              {/* Rollover (recurring only) */}
               {budgetType === 'recurring' && (
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                   <input
@@ -294,8 +344,6 @@ export default function BudgetsPage() {
                   </label>
                 </div>
               )}
-
-              {/* Date range (temporary only) */}
               {budgetType === 'temporary' && (
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
                   <div className="field">
@@ -317,6 +365,91 @@ export default function BudgetsPage() {
                 disabled={!budgetName.trim() || !budgetAmount || saving}>
                 {saving ? 'Saving…' : 'Create budget'}
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Edit budget modal */}
+      {editingBudget && (
+        <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) closeEdit() }}>
+          <div className="modal">
+            <div className="modal-head">
+              <span className="modal-title">Edit budget</span>
+              <button onClick={closeEdit} style={{ color: 'var(--muted)', display: 'flex' }}>
+                <X size={14} />
+              </button>
+            </div>
+            <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+              <div className="field">
+                <label className="field-label">Name</label>
+                <input
+                  className="input"
+                  placeholder="e.g. Food & Dining"
+                  value={editName}
+                  onChange={e => setEditName(e.target.value)}
+                  autoFocus
+                />
+              </div>
+              <div className="field">
+                <label className="field-label">Cap ({currency})</label>
+                <input
+                  className="input"
+                  type="number"
+                  min="0"
+                  step="any"
+                  placeholder="0"
+                  value={editAmount}
+                  onChange={e => setEditAmount(e.target.value)}
+                />
+              </div>
+              {(categories ?? []).length > 0 && (
+                <div className="field">
+                  <label className="field-label">Categories (leave empty for all)</label>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                    {(categories ?? []).filter(c => c.parent_id === null).map(cat => (
+                      <button
+                        key={cat.id}
+                        className={`chip${editCats.includes(cat.id) ? ' on' : ''}`}
+                        onClick={() => toggleEditCat(cat.id)}>
+                        {cat.icon} {cat.name}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+              {editingBudget.budget.type === 'recurring' && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                  <input
+                    type="checkbox"
+                    id="edit-rollover"
+                    checked={editRollover}
+                    onChange={e => setEditRollover(e.target.checked)}
+                    style={{ width: 14, height: 14, cursor: 'pointer' }}
+                  />
+                  <label htmlFor="edit-rollover" style={{ fontSize: 13, cursor: 'pointer' }}>
+                    Roll unused amount into next month
+                  </label>
+                </div>
+              )}
+            </div>
+            <div className="modal-foot">
+              <button className="btn btn-ghost" onClick={closeEdit}>Cancel</button>
+              {confirmBudgetSave ? (
+                <button
+                  className="btn btn-primary"
+                  onClick={handleUpdate}
+                  disabled={!editName.trim() || !editAmount || savingEdit}>
+                  {savingEdit ? 'Saving…' : 'Confirm update'}
+                </button>
+              ) : (
+                <button
+                  className="btn btn-primary"
+                  onClick={() => setConfirmBudgetSave(true)}
+                  disabled={!editName.trim() || !editAmount}>
+                  Update
+                </button>
+              )}
             </div>
           </div>
         </div>

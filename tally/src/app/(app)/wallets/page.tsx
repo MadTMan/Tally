@@ -1,7 +1,8 @@
 'use client'
 import { useState } from 'react'
+import { X } from 'lucide-react'
 import { useUser } from '@/hooks/useUser'
-import { useWallets, useLiabilities, useAccountBalances } from '@/hooks/useAccounts'
+import { useWallets, useLiabilities, useAccountBalances, archiveAccount } from '@/hooks/useAccounts'
 import { AccountForm } from '@/components/accounts/AccountForm'
 import type { Account } from '@/types'
 
@@ -13,10 +14,12 @@ export default function WalletsPage() {
   const currency = (user?.user_metadata?.currency as string) ?? 'BDT'
   const [formOpen, setFormOpen] = useState(false)
   const [editingAccount, setEditingAccount] = useState<Account | null>(null)
+  const [confirmEdit, setConfirmEdit] = useState<Account | null>(null)
+  const [confirmArchive, setConfirmArchive] = useState<string | null>(null)
 
   const totalWallets = wallets?.reduce((s, w) => s + (balances?.[w.id] ?? w.initial_balance), 0) ?? 0
   const totalLiabilities = liabilities?.reduce((s, l) => s + (balances?.[l.id] ?? l.initial_balance), 0) ?? 0
-  const netWorth = totalWallets + totalLiabilities  // totalLiabilities is negative (expenses reduce liability balance)
+  const netWorth = totalWallets + totalLiabilities
 
   function openEdit(account: Account) {
     setEditingAccount(account)
@@ -27,6 +30,18 @@ export default function WalletsPage() {
     setFormOpen(false)
     setEditingAccount(null)
   }
+
+  function handleRowClick(account: Account) {
+    setConfirmEdit(account)
+  }
+
+  async function handleArchive(id: string) {
+    await archiveAccount(id)
+    setConfirmArchive(null)
+  }
+
+  const allAccounts = [...(wallets ?? []), ...(liabilities ?? [])]
+  const confirmArchiveAccount = confirmArchive ? allAccounts.find(a => a.id === confirmArchive) : null
 
   return (
     <div className="page">
@@ -79,18 +94,27 @@ export default function WalletsPage() {
                   <th>Name</th>
                   <th>Type</th>
                   <th className="tbl-amount">Balance</th>
+                  <th style={{ width: 80 }}></th>
                 </tr>
               </thead>
               <tbody>
                 {wallets.map(w => {
                   const bal = balances?.[w.id] ?? w.initial_balance
                   return (
-                  <tr key={w.id} onClick={() => openEdit(w)} style={{ cursor: 'pointer' }}>
+                  <tr key={w.id} onClick={() => handleRowClick(w)} style={{ cursor: 'pointer' }}>
                     <td style={{ fontWeight: 500 }}>{w.name}</td>
                     <td>
                       <span className="tag">{w.type.replace('_', ' ')}</span>
                     </td>
                     <td className={`tbl-amount amt ${bal < 0 ? 'neg' : 'zero'}`}>{bal.toLocaleString()}</td>
+                    <td>
+                      <button
+                        className="btn btn-ghost btn-icon"
+                        style={{ fontSize: 11, color: 'var(--neg)' }}
+                        onClick={e => { e.stopPropagation(); setConfirmArchive(w.id) }}>
+                        Archive
+                      </button>
+                    </td>
                   </tr>
                   )
                 })}
@@ -111,18 +135,27 @@ export default function WalletsPage() {
                   <th>Name</th>
                   <th>Type</th>
                   <th className="tbl-amount">Balance</th>
+                  <th style={{ width: 80 }}></th>
                 </tr>
               </thead>
               <tbody>
                 {liabilities!.map(l => {
                   const bal = balances?.[l.id] ?? l.initial_balance
                   return (
-                  <tr key={l.id} onClick={() => openEdit(l)} style={{ cursor: 'pointer' }}>
+                  <tr key={l.id} onClick={() => handleRowClick(l)} style={{ cursor: 'pointer' }}>
                     <td style={{ fontWeight: 500 }}>{l.name}</td>
                     <td>
                       <span className="tag">{l.type.replace('_', ' ')}</span>
                     </td>
                     <td className="tbl-amount amt neg">−{Math.abs(bal).toLocaleString()}</td>
+                    <td>
+                      <button
+                        className="btn btn-ghost btn-icon"
+                        style={{ fontSize: 11, color: 'var(--neg)' }}
+                        onClick={e => { e.stopPropagation(); setConfirmArchive(l.id) }}>
+                        Archive
+                      </button>
+                    </td>
                   </tr>
                   )
                 })}
@@ -131,6 +164,58 @@ export default function WalletsPage() {
           </div>
         </div>
       )}
+
+      {/* Edit confirm modal */}
+      {confirmEdit && (
+        <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) setConfirmEdit(null) }}>
+          <div className="modal" style={{ width: 360 }}>
+            <div className="modal-head">
+              <span className="modal-title">Edit {confirmEdit.name}?</span>
+              <button onClick={() => setConfirmEdit(null)} style={{ color: 'var(--muted)', display: 'flex' }}>
+                <X size={14} />
+              </button>
+            </div>
+            <div className="modal-body" style={{ padding: '18px 22px' }}>
+              <p style={{ fontSize: 13, color: 'var(--muted)' }}>Open the edit form for <strong>{confirmEdit.name}</strong>?</p>
+            </div>
+            <div className="modal-foot">
+              <button className="btn btn-ghost" onClick={() => setConfirmEdit(null)}>Cancel</button>
+              <button className="btn btn-primary" onClick={() => { openEdit(confirmEdit); setConfirmEdit(null) }}>
+                Edit account
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Archive confirm modal */}
+      {confirmArchive && confirmArchiveAccount && (
+        <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) setConfirmArchive(null) }}>
+          <div className="modal" style={{ width: 360 }}>
+            <div className="modal-head">
+              <span className="modal-title">Archive account?</span>
+              <button onClick={() => setConfirmArchive(null)} style={{ color: 'var(--muted)', display: 'flex' }}>
+                <X size={14} />
+              </button>
+            </div>
+            <div className="modal-body" style={{ padding: '18px 22px' }}>
+              <p style={{ fontSize: 13, color: 'var(--muted)' }}>
+                Archive <strong>{confirmArchiveAccount.name}</strong>? It will be hidden from the app but its transaction history is preserved.
+              </p>
+            </div>
+            <div className="modal-foot">
+              <button className="btn btn-ghost" onClick={() => setConfirmArchive(null)}>Cancel</button>
+              <button
+                className="btn btn-primary"
+                style={{ background: 'var(--neg)', borderColor: 'var(--neg)' }}
+                onClick={() => handleArchive(confirmArchive)}>
+                Archive
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {formOpen && user && (
         <AccountForm
           userId={user.id}

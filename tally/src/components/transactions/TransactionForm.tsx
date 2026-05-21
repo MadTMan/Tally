@@ -1,6 +1,7 @@
 'use client'
 import { useState, useEffect } from 'react'
 import { createTransaction, updateTransaction, softDeleteTransaction } from '@/hooks/useTransactions'
+import { evaluateMath } from '@/lib/math'
 import { useAccounts } from '@/hooks/useAccounts'
 import { CategoryPicker } from '@/components/categories/CategoryPicker'
 import { toast } from 'sonner'
@@ -66,13 +67,14 @@ export function TransactionForm({ userId, currency = 'BDT', transaction, onSucce
   }, [type]) // eslint-disable-line react-hooks/exhaustive-deps
 
   async function handleSave() {
-    if (!accountId || !amount || parseFloat(amount) <= 0) return
+    const evaledAmount = evaluateMath(amount)
+    if (!accountId || !amount || (evaledAmount ?? 0) <= 0) return
     if (type === 'transfer' && !toAccountId) return
     setSaving(true)
 
     const payload = {
       type,
-      amount: parseFloat(amount),
+      amount: evaledAmount!,
       account_id: accountId,
       to_account_id: type === 'transfer' ? toAccountId : null,
       category_id: type !== 'transfer' ? categoryId : null,
@@ -152,15 +154,13 @@ export function TransactionForm({ userId, currency = 'BDT', transaction, onSucce
             {currency}
           </span>
           <input
-            type="number"
+            type="text"
             value={amount}
             onChange={e => setAmount(e.target.value)}
             placeholder="0"
             className="amount-input"
             autoFocus
             inputMode="decimal"
-            min="0"
-            step="any"
             style={{ flex: 1 }}
           />
         </div>
@@ -275,7 +275,7 @@ export function TransactionForm({ userId, currency = 'BDT', transaction, onSucce
           <button
             type="button"
             onClick={handleSave}
-            disabled={!amount || parseFloat(amount) <= 0 || saving}
+            disabled={!amount || (evaluateMath(amount) ?? 0) <= 0 || saving}
             className="btn btn-primary"
             style={{ fontSize: 12.5 }}>
             {saving ? 'Saving…' : isEdit ? 'Update' : 'Save transaction'}

@@ -1,31 +1,86 @@
 'use client'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { Search, X as XIcon } from 'lucide-react'
 import { useUser } from '@/hooks/useUser'
-import { useCategories, softDeleteCategory } from '@/hooks/useCategories'
-import { CategoryForm } from '@/components/categories/CategoryForm'
 import { createClient } from '@/lib/supabase/client'
 import { db } from '@/lib/db'
 import { format } from 'date-fns'
 import { toast } from 'sonner'
-import type { Category } from '@/types'
+
+type Tab = 'profile' | 'currency' | 'notifications' | 'sync' | 'privacy' | 'export' | 'appearance' | 'shortcuts'
+
+const TABS: { slug: Tab; label: string }[] = [
+  { slug: 'profile',       label: 'Profile' },
+  { slug: 'currency',      label: 'Currency' },
+  { slug: 'notifications', label: 'Notifications' },
+  { slug: 'sync',          label: 'Sync & data' },
+  { slug: 'privacy',       label: 'Privacy' },
+  { slug: 'export',        label: 'Export & delete' },
+  { slug: 'appearance',    label: 'Appearance' },
+  { slug: 'shortcuts',     label: 'Shortcuts' },
+]
+
+const SHORTCUTS = [
+  { key: '⌘N / Ctrl+N', action: 'New transaction' },
+  { key: '⌘K / Ctrl+K', action: 'Global search' },
+  { key: 'N',            action: 'New transaction (from transactions page)' },
+  { key: 'Esc',          action: 'Close modal' },
+]
+
+function SettingsHead({ title, subtitle }: { title: string; subtitle?: string }) {
+  return (
+    <div style={{ marginBottom: 20 }}>
+      <h2 style={{ fontSize: 16, fontWeight: 600, margin: 0 }}>{title}</h2>
+      {subtitle && <p style={{ fontSize: 13, color: 'var(--muted)', marginTop: 4 }}>{subtitle}</p>}
+    </div>
+  )
+}
+
+function SettingsToggle({
+  label, description, value, onChange, disabled, comingSoon,
+}: {
+  label: string; description?: string; value: boolean; onChange: (v: boolean) => void;
+  disabled?: boolean; comingSoon?: boolean;
+}) {
+  return (
+    <div className="list-row" style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+      <div style={{ flex: 1 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <p style={{ fontSize: 13, fontWeight: 500 }}>{label}</p>
+          {comingSoon && (
+            <span className="tag" style={{ fontSize: 10 }}>Coming soon</span>
+          )}
+        </div>
+        {description && <p style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>{description}</p>}
+      </div>
+      <button
+        onClick={() => !disabled && !comingSoon && onChange(!value)}
+        disabled={disabled || comingSoon}
+        style={{
+          width: 36, height: 20, borderRadius: 10, border: 'none', cursor: disabled || comingSoon ? 'not-allowed' : 'pointer',
+          background: value && !comingSoon ? 'var(--ink)' : 'var(--line-2)',
+          position: 'relative', transition: 'background var(--t-fast)', flexShrink: 0,
+          opacity: disabled ? 0.5 : 1,
+        }}>
+        <span style={{
+          position: 'absolute', top: 2, left: value && !comingSoon ? 18 : 2,
+          width: 16, height: 16, borderRadius: '50%', background: '#fff',
+          transition: 'left var(--t-fast)',
+        }} />
+      </button>
+    </div>
+  )
+}
 
 export default function SettingsPage() {
   const router = useRouter()
   const { user } = useUser()
   const currency = (user?.user_metadata?.currency as string) ?? 'BDT'
-  const categories = useCategories(user?.id)
 
-  const [catFormOpen, setCatFormOpen] = useState(false)
-  const [editingCat, setEditingCat] = useState<Category | undefined>(undefined)
-  const [catSearch, setCatSearch] = useState('')
+  const [activeTab, setActiveTab] = useState<Tab>('profile')
   const [deleteConfirm, setDeleteConfirm] = useState(false)
   const [exporting, setExporting] = useState(false)
   const [deleting, setDeleting] = useState(false)
-
-  function openEditCat(cat: Category) { setEditingCat(cat); setCatFormOpen(true) }
-  function closeCatForm() { setCatFormOpen(false); setEditingCat(undefined) }
 
   async function handleExport() {
     if (!user) return
@@ -57,10 +112,8 @@ export default function SettingsPage() {
   async function handleDeleteAccount() {
     if (!user) return
     setDeleting(true)
-    // Delete all data server-side (including auth.users row) via security definer RPC
     const supabase = createClient()
     await supabase.rpc('delete_account')
-    // Clear all local Dexie tables
     await Promise.all([
       db.accounts.where('user_id').equals(user.id).delete(),
       db.transactions.where('user_id').equals(user.id).delete(),
@@ -86,222 +139,250 @@ export default function SettingsPage() {
     router.refresh()
   }
 
-  function buildTreeRows(cats: Category[]) {
-    const parents = cats.filter(c => c.parent_id === null)
-    const children = cats.filter(c => c.parent_id !== null)
-    const rows: Array<{ cat: Category; isChild: boolean; parentCat?: Category }> = []
-    for (const parent of parents) {
-      rows.push({ cat: parent, isChild: false })
-      for (const child of children.filter(c => c.parent_id === parent.id)) {
-        rows.push({ cat: child, isChild: true, parentCat: parent })
-      }
+  function renderTab() {
+    switch (activeTab) {
+      case 'profile':
+        return (
+          <div>
+            <SettingsHead title="Profile" subtitle="Your account information" />
+            <div className="surface surface-pad">
+              <div className="list-row">
+                <span style={{ color: 'var(--muted)', fontSize: 13, width: 120 }}>Email</span>
+                <span style={{ fontSize: 13 }}>{user?.email}</span>
+              </div>
+              <div className="list-row">
+                <span style={{ color: 'var(--muted)', fontSize: 13, width: 120 }}>Display name</span>
+                <span style={{ fontSize: 13, color: 'var(--muted-2)' }}>Not set</span>
+              </div>
+              <div className="list-row" style={{ borderBottom: 0 }}>
+                <span style={{ color: 'var(--muted)', fontSize: 13, width: 120 }}>Password</span>
+                <button className="btn" style={{ fontSize: 12.5 }} disabled>Change password</button>
+              </div>
+            </div>
+          </div>
+        )
+
+      case 'currency':
+        return (
+          <div>
+            <SettingsHead title="Currency" subtitle="Display currency for amounts" />
+            <div className="surface surface-pad">
+              <div className="list-row" style={{ borderBottom: 0 }}>
+                <span style={{ color: 'var(--muted)', fontSize: 13, width: 120 }}>Currency</span>
+                <span className="tag">{currency}</span>
+              </div>
+            </div>
+            <p style={{ fontSize: 12, color: 'var(--muted)', marginTop: 10 }}>
+              Currency is set during onboarding. Contact support to change it.
+            </p>
+          </div>
+        )
+
+      case 'notifications':
+        return (
+          <div>
+            <SettingsHead title="Notifications" subtitle="Control how Tally alerts you" />
+            <div className="surface surface-pad">
+              <SettingsToggle
+                label="Push notifications"
+                description="Receive reminders for due debts and budget limits"
+                value={false}
+                onChange={() => {}}
+                comingSoon
+              />
+            </div>
+          </div>
+        )
+
+      case 'sync':
+        return (
+          <div>
+            <SettingsHead title="Sync & data" subtitle="Cloud sync status" />
+            <div className="surface surface-pad">
+              <div className="list-row" style={{ borderBottom: 0 }}>
+                <div style={{ flex: 1 }}>
+                  <p style={{ fontSize: 13, fontWeight: 500 }}>Sync status</p>
+                  <p style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>Data syncs automatically when online</p>
+                </div>
+                <span className="tag">Auto</span>
+              </div>
+            </div>
+          </div>
+        )
+
+      case 'privacy':
+        return (
+          <div>
+            <SettingsHead title="Privacy" subtitle="Security and access settings" />
+            <div className="surface surface-pad">
+              <SettingsToggle
+                label="Biometric unlock"
+                description="Use fingerprint or face ID to unlock Tally"
+                value={false}
+                onChange={() => {}}
+                comingSoon
+              />
+            </div>
+          </div>
+        )
+
+      case 'export':
+        return (
+          <div>
+            <SettingsHead title="Export & delete" subtitle="Download your data or remove your account" />
+            <div className="surface surface-pad" style={{ marginBottom: 16 }}>
+              <p className="sb-section-head" style={{ paddingLeft: 0, marginBottom: 12 }}>Export data</p>
+              <div className="list-row">
+                <div style={{ flex: 1 }}>
+                  <p style={{ fontSize: 13, fontWeight: 500 }}>Export JSON</p>
+                  <p style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>All transactions, accounts, and categories</p>
+                </div>
+                <button onClick={handleExport} disabled={exporting} className="btn" style={{ fontSize: 12.5, flexShrink: 0 }}>
+                  {exporting ? 'Exporting…' : 'Export JSON'}
+                </button>
+              </div>
+              <div className="list-row">
+                <div style={{ flex: 1 }}>
+                  <p style={{ fontSize: 13, fontWeight: 500 }}>Export CSV</p>
+                  <p style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>Spreadsheet-compatible format</p>
+                </div>
+                <button className="btn" style={{ fontSize: 12.5, flexShrink: 0 }} disabled>Coming soon</button>
+              </div>
+              <div className="list-row" style={{ borderBottom: 0 }}>
+                <div style={{ flex: 1 }}>
+                  <p style={{ fontSize: 13, fontWeight: 500 }}>Export PDF</p>
+                  <p style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>Printable monthly report</p>
+                </div>
+                <button className="btn" style={{ fontSize: 12.5, flexShrink: 0 }} disabled>Coming soon</button>
+              </div>
+            </div>
+
+            <div className="surface surface-pad">
+              <p className="sb-section-head" style={{ paddingLeft: 0, marginBottom: 12, color: 'var(--neg)' }}>Danger zone</p>
+              <div className="list-row" style={{ borderBottom: 0 }}>
+                <div style={{ flex: 1 }}>
+                  <p style={{ fontSize: 13, fontWeight: 500, color: 'var(--neg)' }}>Delete account</p>
+                  <p style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>Clears all local data and signs you out</p>
+                </div>
+                {!deleteConfirm ? (
+                  <button onClick={() => setDeleteConfirm(true)} className="btn" style={{ color: 'var(--neg)', borderColor: 'var(--neg)', fontSize: 12.5, flexShrink: 0 }}>
+                    Delete
+                  </button>
+                ) : (
+                  <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
+                    <button onClick={() => setDeleteConfirm(false)} className="btn btn-ghost" style={{ fontSize: 12.5 }}>Cancel</button>
+                    <button onClick={handleDeleteAccount} disabled={deleting} className="btn btn-primary" style={{ fontSize: 12.5, background: 'var(--neg)', borderColor: 'var(--neg)' }}>
+                      {deleting ? 'Deleting…' : 'Confirm delete'}
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )
+
+      case 'appearance':
+        return (
+          <div>
+            <SettingsHead title="Appearance" subtitle="Visual preferences" />
+            <div className="surface surface-pad">
+              <div className="list-row">
+                <div style={{ flex: 1 }}>
+                  <p style={{ fontSize: 13, fontWeight: 500 }}>Theme</p>
+                </div>
+                <div className="seg">
+                  <button disabled>Light</button>
+                  <button disabled>Dark</button>
+                  <button disabled className="on">System</button>
+                </div>
+              </div>
+              <div className="list-row" style={{ borderBottom: 0 }}>
+                <div style={{ flex: 1 }}>
+                  <p style={{ fontSize: 13, fontWeight: 500 }}>Density</p>
+                  <p style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>Compact or comfortable row spacing</p>
+                </div>
+                <span className="tag" style={{ fontSize: 10 }}>Coming soon</span>
+              </div>
+            </div>
+          </div>
+        )
+
+      case 'shortcuts':
+        return (
+          <div>
+            <SettingsHead title="Keyboard shortcuts" subtitle="Quick actions available throughout the app" />
+            <div className="surface">
+              <table className="tbl">
+                <thead>
+                  <tr>
+                    <th style={{ width: 180 }}>Shortcut</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {SHORTCUTS.map(s => (
+                    <tr key={s.key}>
+                      <td>
+                        <kbd style={{ fontFamily: 'var(--font-geist-mono)', fontSize: 11, padding: '2px 6px', border: '1px solid var(--line-2)', borderRadius: 4, background: 'var(--surface-2)' }}>
+                          {s.key}
+                        </kbd>
+                      </td>
+                      <td style={{ fontSize: 13 }}>{s.action}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )
     }
-    for (const child of children) {
-      if (!rows.some(r => r.cat.id === child.id)) {
-        rows.push({ cat: child, isChild: true })
-      }
-    }
-    return rows
   }
-
-  const allCats = categories ?? []
-  const q = catSearch.trim().toLowerCase()
-
-  const expenseRows = buildTreeRows(allCats.filter(c => c.type === 'expense'))
-  const incomeRows  = buildTreeRows(allCats.filter(c => c.type === 'income'))
-
-  const filteredExpense = q ? expenseRows.filter(r => r.cat.name.toLowerCase().includes(q)) : expenseRows
-  const filteredIncome  = q ? incomeRows.filter(r => r.cat.name.toLowerCase().includes(q))  : incomeRows
 
   return (
     <div className="page">
-      {catFormOpen && user && (
-        <CategoryForm userId={user.id} category={editingCat} onClose={closeCatForm} />
-      )}
-
       <div className="page-header">
         <div>
           <h1 className="page-title">Settings</h1>
-          <p className="page-sub">Account and preferences</p>
+          <p className="page-sub">Preferences and account management</p>
         </div>
       </div>
 
-      {/* Account info */}
-      <div className="surface surface-pad" style={{ marginBottom: 16 }}>
-        <p className="sb-section-head" style={{ paddingLeft: 0, marginBottom: 12 }}>Account</p>
-        <div className="list-row">
-          <span style={{ color: 'var(--muted)', fontSize: 13, width: 100 }}>Email</span>
-          <span style={{ fontSize: 13 }}>{user?.email}</span>
-        </div>
-        <div className="list-row" style={{ borderBottom: 0 }}>
-          <span style={{ color: 'var(--muted)', fontSize: 13, width: 100 }}>Currency</span>
-          <span className="tag">{currency}</span>
-        </div>
-      </div>
-
-      {/* Data */}
-      <div className="surface surface-pad" style={{ marginBottom: 16 }}>
-        <p className="sb-section-head" style={{ paddingLeft: 0, marginBottom: 12 }}>Data</p>
-        <div className="list-row" style={{ borderBottom: 0 }}>
-          <div style={{ flex: 1 }}>
-            <p style={{ fontSize: 13, fontWeight: 500 }}>Export data</p>
-            <p style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>Download all transactions, accounts, and categories as JSON</p>
-          </div>
-          <button onClick={handleExport} disabled={exporting} className="btn" style={{ fontSize: 12.5, flexShrink: 0 }}>
-            {exporting ? 'Exporting…' : 'Export JSON'}
-          </button>
-        </div>
-      </div>
-
-      {/* Categories */}
-      <div className="surface" style={{ marginBottom: 16, overflow: 'hidden' }}>
-        {/* Header: title + search + new button */}
-        <div style={{ padding: '12px 16px', display: 'flex', alignItems: 'center', gap: 8, borderBottom: '1px solid var(--line)' }}>
-          <p className="sb-section-head" style={{ paddingLeft: 0, margin: 0, flexShrink: 0 }}>Categories</p>
-          <div style={{ flex: 1, position: 'relative', minWidth: 0 }}>
-            <Search size={12} style={{ position: 'absolute', left: 8, top: '50%', transform: 'translateY(-50%)', color: 'var(--muted)', pointerEvents: 'none' }} />
-            <input
-              type="text"
-              value={catSearch}
-              onChange={e => setCatSearch(e.target.value)}
-              placeholder="Search…"
-              className="input"
-              style={{ paddingLeft: 26, paddingRight: catSearch ? 26 : 10, height: 28, fontSize: 12 }}
-            />
-            {catSearch && (
+      <div style={{ display: 'grid', gridTemplateColumns: '200px 1fr', gap: 24 }}>
+        {/* Left: tab list */}
+        <div style={{ display: 'flex', flexDirection: 'column' }}>
+          <div className="surface" style={{ overflow: 'hidden', flex: 1 }}>
+            {TABS.map(t => (
               <button
-                type="button"
-                onClick={() => setCatSearch('')}
-                style={{ position: 'absolute', right: 8, top: '50%', transform: 'translateY(-50%)', color: 'var(--muted)', display: 'flex' }}>
-                <XIcon size={11} />
+                key={t.slug}
+                onClick={() => setActiveTab(t.slug)}
+                style={{
+                  display: 'block', width: '100%', textAlign: 'left',
+                  padding: '10px 14px', fontSize: 13,
+                  background: activeTab === t.slug ? 'var(--hover)' : 'transparent',
+                  fontWeight: activeTab === t.slug ? 500 : 400,
+                  borderBottom: '1px solid var(--line)',
+                  cursor: 'pointer',
+                }}>
+                {t.label}
               </button>
-            )}
-          </div>
-          <button className="btn" style={{ fontSize: 12, gap: 4, flexShrink: 0 }} onClick={() => setCatFormOpen(true)}>
-            <span style={{ fontSize: 14, lineHeight: 1 }}>+</span> New
-          </button>
-        </div>
-
-        {!categories?.length ? (
-          <div className="empty" style={{ padding: '24px' }}>
-            <p style={{ fontSize: 13 }}>No categories yet</p>
-          </div>
-        ) : filteredExpense.length === 0 && filteredIncome.length === 0 ? (
-          <div className="empty" style={{ padding: '24px' }}>
-            <p style={{ fontSize: 13 }}>No results for &ldquo;{catSearch}&rdquo;</p>
-          </div>
-        ) : (
-          <>
-            {filteredExpense.length > 0 && (
-              <>
-                <div style={{ padding: '8px 16px 4px', borderBottom: '1px solid var(--line)', background: 'var(--surface-2, var(--surface))' }}>
-                  <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Expense</span>
-                </div>
-                <table className="tbl">
-                  <thead>
-                    <tr>
-                      <th>Category</th>
-                      <th>Parent</th>
-                      <th style={{ width: 60 }}></th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filteredExpense.map(({ cat, isChild, parentCat }) => (
-                      <tr key={cat.id}>
-                        <td style={{ paddingLeft: isChild ? 32 : 12 }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                            {isChild && <span style={{ color: 'var(--muted-2)', fontSize: 12, width: 14, flexShrink: 0 }}>↳</span>}
-                            <span className="cat-square">{cat.icon}</span>
-                            <span style={{ fontWeight: isChild ? 400 : 500 }}>{cat.name}</span>
-                          </div>
-                        </td>
-                        <td>
-                          {isChild && parentCat
-                            ? <span className="tag">{parentCat.icon} {parentCat.name}</span>
-                            : <span style={{ color: 'var(--muted-2)', fontSize: 12 }}>—</span>}
-                        </td>
-                        <td>
-                          <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end' }}>
-                            <button onClick={() => openEditCat(cat)} className="btn btn-ghost btn-icon" style={{ fontSize: 11 }}>Edit</button>
-                            <button onClick={() => softDeleteCategory(cat.id)} className="btn btn-ghost btn-icon" style={{ fontSize: 11, color: 'var(--neg)' }}>Del</button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </>
-            )}
-            {filteredIncome.length > 0 && (
-              <>
-                <div style={{ padding: '8px 16px 4px', borderBottom: '1px solid var(--line)', borderTop: filteredExpense.length > 0 ? '1px solid var(--line)' : undefined, background: 'var(--surface-2, var(--surface))' }}>
-                  <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Income</span>
-                </div>
-                <table className="tbl">
-                  <thead>
-                    <tr>
-                      <th>Category</th>
-                      <th>Parent</th>
-                      <th style={{ width: 60 }}></th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filteredIncome.map(({ cat, isChild, parentCat }) => (
-                      <tr key={cat.id}>
-                        <td style={{ paddingLeft: isChild ? 32 : 12 }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                            {isChild && <span style={{ color: 'var(--muted-2)', fontSize: 12, width: 14, flexShrink: 0 }}>↳</span>}
-                            <span className="cat-square">{cat.icon}</span>
-                            <span style={{ fontWeight: isChild ? 400 : 500 }}>{cat.name}</span>
-                          </div>
-                        </td>
-                        <td>
-                          {isChild && parentCat
-                            ? <span className="tag">{parentCat.icon} {parentCat.name}</span>
-                            : <span style={{ color: 'var(--muted-2)', fontSize: 12 }}>—</span>}
-                        </td>
-                        <td>
-                          <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end' }}>
-                            <button onClick={() => openEditCat(cat)} className="btn btn-ghost btn-icon" style={{ fontSize: 11 }}>Edit</button>
-                            <button onClick={() => softDeleteCategory(cat.id)} className="btn btn-ghost btn-icon" style={{ fontSize: 11, color: 'var(--neg)' }}>Del</button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </>
-            )}
-          </>
-        )}
-      </div>
-
-      {/* Session + danger */}
-      <div className="surface surface-pad">
-        <p className="sb-section-head" style={{ paddingLeft: 0, marginBottom: 12 }}>Session</p>
-        <div className="list-row">
-          <div style={{ flex: 1 }}>
-            <p style={{ fontSize: 13, fontWeight: 500 }}>Sign out</p>
-          </div>
-          <button onClick={handleLogout} className="btn" style={{ color: 'var(--muted)', fontSize: 12.5 }}>Sign out</button>
-        </div>
-        <div className="list-row" style={{ borderBottom: 0 }}>
-          <div style={{ flex: 1 }}>
-            <p style={{ fontSize: 13, fontWeight: 500, color: 'var(--neg)' }}>Delete account</p>
-            <p style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>Clears all local data and signs you out</p>
-          </div>
-          {!deleteConfirm ? (
-            <button onClick={() => setDeleteConfirm(true)} className="btn" style={{ color: 'var(--neg)', borderColor: 'var(--neg)', fontSize: 12.5, flexShrink: 0 }}>
-              Delete
+            ))}
+            <button
+              onClick={handleLogout}
+              style={{
+                display: 'block', width: '100%', textAlign: 'left',
+                padding: '10px 14px', fontSize: 13,
+                color: 'var(--muted)',
+                background: 'transparent',
+                cursor: 'pointer',
+              }}>
+              Sign out
             </button>
-          ) : (
-            <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
-              <button onClick={() => setDeleteConfirm(false)} className="btn btn-ghost" style={{ fontSize: 12.5 }}>Cancel</button>
-              <button onClick={handleDeleteAccount} disabled={deleting} className="btn btn-primary" style={{ fontSize: 12.5, background: 'var(--neg)', borderColor: 'var(--neg)' }}>
-                {deleting ? 'Deleting…' : 'Confirm delete'}
-              </button>
-            </div>
-          )}
+          </div>
+        </div>
+
+        {/* Right: tab content */}
+        <div>
+          {renderTab()}
         </div>
       </div>
     </div>

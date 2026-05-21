@@ -32,13 +32,14 @@ export default function CalendarPage() {
   const days = eachDayOfInterval({ start, end })
   const startDow = getDay(start)
 
-  type DayData = { income: number; expense: number; txs: Transaction[] }
+  type DayData = { income: number; expense: number; transfers: number; txs: Transaction[] }
   const dayMap: Record<string, DayData> = {}
   for (const tx of (transactions ?? [])) {
-    if (!dayMap[tx.date]) dayMap[tx.date] = { income: 0, expense: 0, txs: [] }
+    if (!dayMap[tx.date]) dayMap[tx.date] = { income: 0, expense: 0, transfers: 0, txs: [] }
     dayMap[tx.date].txs.push(tx)
     if (tx.type === 'income') dayMap[tx.date].income += tx.amount
     if (tx.type === 'expense') dayMap[tx.date].expense += tx.amount
+    if (tx.type === 'transfer') dayMap[tx.date].transfers += 1
   }
 
   const categoryMap = Object.fromEntries((categories ?? []).map(c => [c.id, c]))
@@ -85,11 +86,16 @@ export default function CalendarPage() {
             const data = dayMap[dateStr]
             const isSelected = selectedDay === dateStr
             const today = isToday(day)
+            const net = (data?.income ?? 0) - (data?.expense ?? 0)
+            const bgTint = !data ? undefined
+              : net > 0 ? 'rgba(16,185,129,0.08)'
+              : net < 0 ? 'rgba(239,68,68,0.08)'
+              : undefined
             return (
               <div
                 key={dateStr}
                 className={`cal-cell${today ? ' today' : ''}${isSelected ? ' selected' : ''}`}
-                style={{ borderRight: isLastCol ? 0 : undefined, cursor: data ? 'pointer' : 'default' }}
+                style={{ borderRight: isLastCol ? 0 : undefined, cursor: data ? 'pointer' : 'default', background: bgTint }}
                 onClick={() => data && setSelectedDay(isSelected ? null : dateStr)}>
                 <div className="cal-day">{format(day, 'd')}</div>
                 {data && (

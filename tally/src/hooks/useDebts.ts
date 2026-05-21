@@ -75,6 +75,13 @@ export async function createDebtEvent(
   return record
 }
 
+export async function updateDebtEvent(id: string, changes: Partial<DebtEvent>) {
+  const now = new Date().toISOString()
+  await db.debt_events.update(id, { ...changes, updated_at: now })
+  const full = await db.debt_events.get(id)
+  if (full) await enqueue('debt_events', id, 'update', full as unknown as Record<string, unknown>)
+}
+
 export async function softDeleteDebtEvent(id: string) {
   const now = new Date().toISOString()
   await db.debt_events.update(id, { deleted_at: now, updated_at: now })

@@ -5,10 +5,10 @@ import { useUser } from '@/hooks/useUser'
 import { useAccounts } from '@/hooks/useAccounts'
 import {
   useDebtCounterparties, useDebtEvents,
-  computeCounterpartyBalance, createDebtCounterparty, createDebtEvent,
+  computeCounterpartyBalance, createDebtCounterparty, createDebtEvent, updateDebtEvent,
 } from '@/hooks/useDebts'
 import { format, parseISO } from 'date-fns'
-import type { DebtCounterparty } from '@/types'
+import type { DebtCounterparty, DebtEvent } from '@/types'
 
 type DebtTab = 'all' | 'owed' | 'owe' | 'settled'
 
@@ -40,7 +40,7 @@ export default function DebtsPage() {
   const [personNotes, setPersonNotes] = useState('')
   const [savingPerson, setSavingPerson] = useState(false)
 
-  // Log loan form
+  // Log loan / edit event form
   const [loanDirection, setLoanDirection] = useState<'lend' | 'borrow'>('lend')
   const [loanAmount, setLoanAmount] = useState('')
   const [loanPerson, setLoanPerson] = useState('')
@@ -48,6 +48,8 @@ export default function DebtsPage() {
   const [loanNote, setLoanNote] = useState('')
   const [loanDueDate, setLoanDueDate] = useState('')
   const [savingLoan, setSavingLoan] = useState(false)
+  const [editingEvent, setEditingEvent] = useState<DebtEvent | null>(null)
+  const [confirmEventSave, setConfirmEventSave] = useState(false)
 
   // Settle form
   const [settleAmount, setSettleAmount] = useState('')
@@ -101,25 +103,65 @@ export default function DebtsPage() {
     setSavingPerson(false)
   }
 
+  function openLogLoan() {
+    setEditingEvent(null)
+    setLoanAmount('')
+    setLoanPerson('')
+    setLoanNote('')
+    setLoanDueDate('')
+    setLoanDirection('lend')
+    setLoanAccount(accounts?.[0]?.id ?? '')
+    setConfirmEventSave(false)
+    setShowLogLoan(true)
+  }
+
+  function openEditEvent(e: DebtEvent) {
+    setEditingEvent(e)
+    setLoanAmount(String(e.amount))
+    setLoanPerson(e.counterparty_id)
+    setLoanAccount(e.account_id)
+    setLoanNote('')
+    setLoanDueDate(e.due_date ?? '')
+    const dir = e.type === 'lend' || e.type === 'repayment_made' ? 'lend' : 'borrow'
+    setLoanDirection(dir)
+    setConfirmEventSave(false)
+    setShowLogLoan(true)
+  }
+
+  function closeLogLoan() {
+    setShowLogLoan(false)
+    setEditingEvent(null)
+    setConfirmEventSave(false)
+  }
+
   async function handleLogLoan() {
     if (!loanAmount || !loanPerson || !loanAccount || !user) return
     setSavingLoan(true)
-    await createDebtEvent({
-      user_id: user.id,
-      counterparty_id: loanPerson,
-      type: loanDirection,
-      amount: Math.abs(parseFloat(loanAmount)),
-      account_id: loanAccount,
-      due_date: loanDueDate || null,
-      notification_enabled: false,
-      notification_fired_at: null,
-      linked_event_ids: null,
-      transaction_id: null,
-    })
+    if (editingEvent) {
+      await updateDebtEvent(editingEvent.id, {
+        type: loanDirection,
+        amount: Math.abs(parseFloat(loanAmount)),
+        account_id: loanAccount,
+        due_date: loanDueDate || null,
+      })
+    } else {
+      await createDebtEvent({
+        user_id: user.id,
+        counterparty_id: loanPerson,
+        type: loanDirection,
+        amount: Math.abs(parseFloat(loanAmount)),
+        account_id: loanAccount,
+        due_date: loanDueDate || null,
+        notification_enabled: false,
+        notification_fired_at: null,
+        linked_event_ids: null,
+        transaction_id: null,
+      })
+    }
     setLoanAmount('')
     setLoanNote('')
     setLoanDueDate('')
-    setShowLogLoan(false)
+    closeLogLoan()
     setSavingLoan(false)
   }
 
@@ -163,7 +205,7 @@ export default function DebtsPage() {
         </div>
         <div className="page-actions">
           <button className="btn" onClick={() => setShowNewPerson(true)}>+ New person</button>
-          <button className="btn btn-primary" onClick={() => setShowLogLoan(true)}>+ Log a loan</button>
+          <button className="btn btn-primary" onClick={openLogLoan}>+ Log a loan</button>
         </div>
       </div>
 
@@ -299,7 +341,7 @@ export default function DebtsPage() {
                   </button>
                   <button
                     className="btn"
-                    onClick={() => { setLoanPerson(active.id); setShowLogLoan(true) }}>
+                    onClick={() => { setLoanPerson(active.id); openLogLoan(); setLoanPerson(active.id) }}>
                     Log event
                   </button>
                 </div>
@@ -321,6 +363,7 @@ export default function DebtsPage() {
                         <th>Event</th>
                         <th className="tbl-amount">Amount</th>
                         <th className="tbl-amount">Running balance</th>
+                        <th style={{ width: 48 }}></th>
                       </tr>
                     </thead>
                     <tbody>
@@ -343,6 +386,14 @@ export default function DebtsPage() {
                               </td>
                               <td className={`tbl-amount amt ${running > 0 ? 'pos' : running < 0 ? 'neg' : 'zero'}`}>
                                 {running > 0 ? '+' : running < 0 ? '−' : ''}{Math.abs(running).toLocaleString()}
+                              </td>
+                              <td>
+                                <button
+                                  className="btn btn-ghost btn-icon"
+                                  style={{ fontSize: 11 }}
+                                  onClick={() => openEditEvent(e)}>
+                                  Edit
+                                </button>
                               </td>
                             </tr>
                           )
@@ -402,13 +453,13 @@ export default function DebtsPage() {
         </div>
       )}
 
-      {/* Log a loan modal */}
+      {/* Log a loan / Edit event modal */}
       {showLogLoan && (
-        <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) setShowLogLoan(false) }}>
+        <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) closeLogLoan() }}>
           <div className="modal">
             <div className="modal-head">
-              <span className="modal-title">Log a loan</span>
-              <button onClick={() => setShowLogLoan(false)} style={{ color: 'var(--muted)', display: 'flex' }}>
+              <span className="modal-title">{editingEvent ? 'Edit event' : 'Log a loan'}</span>
+              <button onClick={closeLogLoan} style={{ color: 'var(--muted)', display: 'flex' }}>
                 <X size={14} />
               </button>
             </div>
@@ -438,24 +489,26 @@ export default function DebtsPage() {
               </div>
 
               {/* Person */}
-              <div className="field">
-                <label className="field-label">{loanDirection === 'lend' ? 'Lent to' : 'Borrowed from'}</label>
-                <select
-                  className="select-field"
-                  value={loanPerson}
-                  onChange={e => setLoanPerson(e.target.value)}>
-                  <option value="">Select person…</option>
-                  {(counterparties ?? []).map(cp => (
-                    <option key={cp.id} value={cp.id}>{cp.name}</option>
-                  ))}
-                </select>
-                {(counterparties ?? []).length === 0 && (
-                  <button className="btn btn-ghost" style={{ alignSelf: 'flex-start', fontSize: 12 }}
-                    onClick={() => { setShowLogLoan(false); setShowNewPerson(true) }}>
-                    + Add person first
-                  </button>
-                )}
-              </div>
+              {!editingEvent && (
+                <div className="field">
+                  <label className="field-label">{loanDirection === 'lend' ? 'Lent to' : 'Borrowed from'}</label>
+                  <select
+                    className="select-field"
+                    value={loanPerson}
+                    onChange={e => setLoanPerson(e.target.value)}>
+                    <option value="">Select person…</option>
+                    {(counterparties ?? []).map(cp => (
+                      <option key={cp.id} value={cp.id}>{cp.name}</option>
+                    ))}
+                  </select>
+                  {(counterparties ?? []).length === 0 && (
+                    <button className="btn btn-ghost" style={{ alignSelf: 'flex-start', fontSize: 12 }}
+                      onClick={() => { closeLogLoan(); setShowNewPerson(true) }}>
+                      + Add person first
+                    </button>
+                  )}
+                </div>
+              )}
 
               {/* Account */}
               <div className="field">
@@ -494,13 +547,29 @@ export default function DebtsPage() {
               </div>
             </div>
             <div className="modal-foot">
-              <button className="btn btn-ghost" onClick={() => setShowLogLoan(false)}>Cancel</button>
-              <button
-                className="btn btn-primary"
-                onClick={handleLogLoan}
-                disabled={!loanAmount || !loanPerson || !loanAccount || savingLoan}>
-                {savingLoan ? 'Saving…' : 'Save'}
-              </button>
+              <button className="btn btn-ghost" onClick={closeLogLoan}>Cancel</button>
+              {editingEvent && confirmEventSave ? (
+                <button
+                  className="btn btn-primary"
+                  onClick={handleLogLoan}
+                  disabled={!loanAmount || !loanAccount || savingLoan}>
+                  {savingLoan ? 'Saving…' : 'Confirm update'}
+                </button>
+              ) : editingEvent ? (
+                <button
+                  className="btn btn-primary"
+                  onClick={() => setConfirmEventSave(true)}
+                  disabled={!loanAmount || !loanAccount}>
+                  Update
+                </button>
+              ) : (
+                <button
+                  className="btn btn-primary"
+                  onClick={handleLogLoan}
+                  disabled={!loanAmount || !loanPerson || !loanAccount || savingLoan}>
+                  {savingLoan ? 'Saving…' : 'Save'}
+                </button>
+              )}
             </div>
           </div>
         </div>

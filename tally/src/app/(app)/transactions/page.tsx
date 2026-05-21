@@ -1,6 +1,6 @@
 'use client'
 import { useState } from 'react'
-import { X, MoreHorizontal } from 'lucide-react'
+import { X } from 'lucide-react'
 import { useUser } from '@/hooks/useUser'
 import { useTransactions, softDeleteTransaction } from '@/hooks/useTransactions'
 import { useAccounts } from '@/hooks/useAccounts'
@@ -139,12 +139,18 @@ export default function TransactionsPage() {
                     <td className={`tbl-amount amt ${isNeg ? 'neg' : isPos ? 'pos' : 'zero'}`}>
                       {isNeg ? '−' : isPos ? '+' : ''}{Math.abs(tx.amount).toLocaleString()}
                     </td>
-                    <td>
+                    <td style={{ display: 'flex', gap: 4, justifyContent: 'flex-end' }}>
                       <button
                         className="btn btn-ghost btn-icon"
-                        onClick={e => { e.stopPropagation(); setConfirmDelete(tx.id) }}
-                        title="Delete">
-                        <MoreHorizontal size={13} />
+                        style={{ fontSize: 11 }}
+                        onClick={e => { e.stopPropagation(); setEditingTx(tx) }}>
+                        Edit
+                      </button>
+                      <button
+                        className="btn btn-ghost btn-icon"
+                        style={{ fontSize: 11, color: 'var(--neg)' }}
+                        onClick={e => { e.stopPropagation(); setConfirmDelete(tx.id) }}>
+                        Del
                       </button>
                     </td>
                   </tr>
