@@ -35,6 +35,15 @@ export class TallyDB extends Dexie {
       sync_queue:           '++id, table_name, created_at',
       watermarks:           'table_name',
     })
+    this.version(2).stores({
+      categories: 'id, user_id, updated_at, deleted_at, parent_id, type',
+    }).upgrade(tx =>
+      tx.table('categories').toCollection().modify((c: Record<string, unknown>) => {
+        if (!c.type) {
+          c.type = (c.name as string) === 'Income' ? 'income' : 'expense'
+        }
+      })
+    )
   }
 }
 

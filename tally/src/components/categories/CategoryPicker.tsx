@@ -1,17 +1,18 @@
 'use client'
 import { useState } from 'react'
 import { useCategoryTree } from '@/hooks/useCategories'
-import type { CategoryWithChildren } from '@/types'
+import type { CategoryType, CategoryWithChildren } from '@/types'
 import { ChevronLeft } from 'lucide-react'
 
 interface Props {
   userId: string
   value: string | null
   onChange: (categoryId: string | null) => void
+  type?: CategoryType
 }
 
-export function CategoryPicker({ userId, value, onChange }: Props) {
-  const tree = useCategoryTree(userId)
+export function CategoryPicker({ userId, value, onChange, type }: Props) {
+  const tree = useCategoryTree(userId, type)
   const [selectedParent, setSelectedParent] = useState<CategoryWithChildren | null>(null)
 
   if (!tree) {

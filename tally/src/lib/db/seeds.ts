@@ -4,16 +4,20 @@ import type { Category } from '@/types'
 import { nanoid } from 'nanoid'
 
 const DEFAULT_CATEGORIES = [
-  { name: 'Food & Drink', icon: '🍽️', color: '#f97316', order: 0 },
-  { name: 'Transport',    icon: '🚗', color: '#3b82f6', order: 1 },
-  { name: 'Bills',        icon: '📋', color: '#8b5cf6', order: 2 },
-  { name: 'Rent',         icon: '🏠', color: '#06b6d4', order: 3 },
-  { name: 'Shopping',     icon: '🛍️', color: '#ec4899', order: 4 },
-  { name: 'Health',       icon: '💊', color: '#22c55e', order: 5 },
-  { name: 'Entertainment',icon: '🎬', color: '#eab308', order: 6 },
-  { name: 'Education',    icon: '📚', color: '#64748b', order: 7 },
-  { name: 'Income',       icon: '💰', color: '#10b981', order: 8 },
-  { name: 'Other',        icon: '📦', color: '#94a3b8', order: 9 },
+  // Expense categories
+  { name: 'Food & Drink', icon: '🍽️', color: '#f97316', type: 'expense' as const, order: 0 },
+  { name: 'Transport',    icon: '🚗', color: '#3b82f6', type: 'expense' as const, order: 1 },
+  { name: 'Bills',        icon: '📋', color: '#8b5cf6', type: 'expense' as const, order: 2 },
+  { name: 'Rent',         icon: '🏠', color: '#06b6d4', type: 'expense' as const, order: 3 },
+  { name: 'Shopping',     icon: '🛍️', color: '#ec4899', type: 'expense' as const, order: 4 },
+  { name: 'Health',       icon: '💊', color: '#22c55e', type: 'expense' as const, order: 5 },
+  { name: 'Entertainment',icon: '🎬', color: '#eab308', type: 'expense' as const, order: 6 },
+  { name: 'Education',    icon: '📚', color: '#64748b', type: 'expense' as const, order: 7 },
+  { name: 'Other',        icon: '📦', color: '#94a3b8', type: 'expense' as const, order: 8 },
+  // Income categories
+  { name: 'Salary',       icon: '💼', color: '#10b981', type: 'income' as const,  order: 9 },
+  { name: 'Freelance',    icon: '💻', color: '#06b6d4', type: 'income' as const,  order: 10 },
+  { name: 'Other Income', icon: '💰', color: '#84cc16', type: 'income' as const,  order: 11 },
 ] as const
 
 export async function seedDefaultCategories(userId: string) {

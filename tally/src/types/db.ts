@@ -34,10 +34,13 @@ export interface Transaction extends SyncMeta {
   group_expense_id: string | null
 }
 
+export type CategoryType = 'income' | 'expense'
+
 export interface Category extends SyncMeta {
   name: string
   icon: string
   color: string
+  type: CategoryType
   parent_id: string | null
   order: number
 }

@@ -4,7 +4,7 @@ import { X } from 'lucide-react'
 import { createCategory, updateCategory } from '@/hooks/useCategories'
 import { useCategories } from '@/hooks/useCategories'
 import { toast } from 'sonner'
-import type { Category } from '@/types'
+import type { Category, CategoryType } from '@/types'
 
 interface Props {
   userId: string
@@ -14,8 +14,34 @@ interface Props {
 
 const COLORS = ['#6b6b68', '#0a7c3f', '#b5451b', '#1a56db', '#7e3af2', '#c27803']
 
+const EMOJI_LIST = [
+  // Money & Finance
+  '💰', '💵', '💴', '💳', '🏦', '💹', '📈', '📉', '🪙', '💸',
+  // Food & Drink
+  '🍕', '🍔', '🍜', '☕', '🍱', '🛒', '🥗', '🍷', '🍺', '🧃', '🍎', '🍣',
+  // Transport
+  '🚗', '✈️', '🚂', '🚌', '🚕', '🚲', '⛽', '🚁', '⛵',
+  // Home
+  '🏠', '🛋️', '💡', '🔧', '🧹', '🪴', '🛁', '🔑',
+  // Health & Fitness
+  '💊', '🏥', '🏋️', '🧘', '💪', '🩺',
+  // Entertainment
+  '🎮', '🎬', '🎵', '📺', '🎭', '🎨', '🎲',
+  // Education
+  '📚', '🎓', '📝', '💻', '📖',
+  // Shopping & Style
+  '👗', '👟', '💍', '🛍️', '🧴', '👔',
+  // Travel
+  '🌍', '🏖️', '🏕️', '🗺️', '🗼',
+  // Utilities
+  '💧', '⚡', '🔥', '📱', '🌐',
+  // Other
+  '📌', '🔖', '⭐', '🎁', '❤️', '🐾', '👶', '🎯', '🏆', '🌱',
+]
+
 export function CategoryForm({ userId, category, onClose }: Props) {
-  const allCategories = useCategories(userId)
+  const [catType, setCatType] = useState<CategoryType>(category?.type ?? 'expense')
+  const allCategories = useCategories(userId, catType)
   const parents = allCategories?.filter(c => c.parent_id === null && c.id !== category?.id)
 
   const [name, setName] = useState(category?.name ?? '')
@@ -23,15 +49,21 @@ export function CategoryForm({ userId, category, onClose }: Props) {
   const [color, setColor] = useState(category?.color ?? COLORS[0])
   const [parentId, setParentId] = useState<string | null>(category?.parent_id ?? null)
   const [saving, setSaving] = useState(false)
+  const [showPicker, setShowPicker] = useState(false)
+
+  function handleTypeChange(t: CategoryType) {
+    setCatType(t)
+    setParentId(null)
+  }
 
   async function handleSave() {
     if (!name.trim()) return
     setSaving(true)
     if (category) {
-      await updateCategory(category.id, { name: name.trim(), icon, color, parent_id: parentId })
+      await updateCategory(category.id, { name: name.trim(), icon, color, type: catType, parent_id: parentId })
       toast('Category updated')
     } else {
-      await createCategory({ user_id: userId, name: name.trim(), icon, color, parent_id: parentId, order: Date.now() })
+      await createCategory({ user_id: userId, name: name.trim(), icon, color, type: catType, parent_id: parentId, order: Date.now() })
       toast('Category created')
     }
     setSaving(false)
@@ -50,20 +82,75 @@ export function CategoryForm({ userId, category, onClose }: Props) {
           </button>
         </div>
 
-        {/* Icon + name row */}
+        {/* Icon picker row */}
         <div className="cmd-row">
           <span className="cmd-row-label">Icon</span>
-          <div className="cmd-row-val">
-            <input
-              type="text"
-              value={icon}
-              onChange={e => setIcon(e.target.value.trim().slice(0, 2) || '📌')}
-              className="input"
-              style={{ width: 48, textAlign: 'center', fontSize: 18 }}
-            />
+          <div className="cmd-row-val" style={{ alignItems: 'center' }}>
+            <button
+              type="button"
+              onClick={() => setShowPicker(p => !p)}
+              title="Click to change emoji"
+              style={{
+                width: 40, height: 40,
+                display: 'grid', placeItems: 'center',
+                fontSize: 22,
+                borderRadius: 8,
+                border: `1px solid ${showPicker ? 'var(--ink)' : 'var(--line)'}`,
+                background: showPicker ? 'var(--hover)' : 'var(--surface)',
+                cursor: 'pointer',
+                transition: 'all var(--t-fast)',
+                flexShrink: 0,
+              }}>
+              {icon}
+            </button>
+            <span style={{ fontSize: 11, color: 'var(--muted)' }}>
+              {showPicker ? 'Pick an emoji below' : 'Click to change'}
+            </span>
           </div>
         </div>
 
+        {/* Emoji grid */}
+        {showPicker && (
+          <div style={{
+            padding: '8px 22px 12px',
+            borderTop: '1px solid var(--line)',
+            display: 'flex',
+            flexWrap: 'wrap',
+            gap: 3,
+            maxHeight: 160,
+            overflowY: 'auto',
+          }}>
+            {EMOJI_LIST.map(e => (
+              <button
+                key={e}
+                type="button"
+                onClick={() => { setIcon(e); setShowPicker(false) }}
+                style={{
+                  width: 34, height: 34,
+                  display: 'grid', placeItems: 'center',
+                  fontSize: 18,
+                  borderRadius: 6,
+                  border: '1px solid transparent',
+                  background: icon === e ? 'var(--hover)' : 'transparent',
+                  cursor: 'pointer',
+                  transition: 'background var(--t-fast)',
+                }}>
+                {e}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {/* Type */}
+        <div className="cmd-row">
+          <span className="cmd-row-label">Type</span>
+          <div className="cmd-row-val">
+            <button type="button" onClick={() => handleTypeChange('expense')} className={`chip${catType === 'expense' ? ' on' : ''}`}>Expense</button>
+            <button type="button" onClick={() => handleTypeChange('income')} className={`chip${catType === 'income' ? ' on' : ''}`}>Income</button>
+          </div>
+        </div>
+
+        {/* Name */}
         <div className="cmd-row">
           <span className="cmd-row-label">Name</span>
           <div className="cmd-row-val" style={{ flex: 1 }}>

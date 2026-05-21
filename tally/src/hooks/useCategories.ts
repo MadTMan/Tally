@@ -2,22 +2,22 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '@/lib/db'
 import { enqueue } from '@/lib/sync/queue'
 import { nanoid } from 'nanoid'
-import type { Category, CategoryWithChildren } from '@/types'
+import type { Category, CategoryType, CategoryWithChildren } from '@/types'
 
-export function useCategories(userId: string | null | undefined) {
+export function useCategories(userId: string | null | undefined, type?: CategoryType) {
   return useLiveQuery<Category[]>(
     () => userId
       ? db.categories
           .where('user_id').equals(userId)
-          .and(c => c.deleted_at === null)
+          .and(c => c.deleted_at === null && (type === undefined || c.type === type))
           .sortBy('order')
       : Promise.resolve([]),
-    [userId]
+    [userId, type]
   )
 }
 
-export function useCategoryTree(userId: string | null | undefined): CategoryWithChildren[] | undefined {
-  const flat = useCategories(userId)
+export function useCategoryTree(userId: string | null | undefined, type?: CategoryType): CategoryWithChildren[] | undefined {
+  const flat = useCategories(userId, type)
   if (!flat) return undefined
   const parents = flat.filter(c => c.parent_id === null)
   return parents.map(p => ({

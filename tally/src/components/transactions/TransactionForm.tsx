@@ -171,7 +171,7 @@ export function TransactionForm({ userId, currency = 'BDT', transaction, onSucce
         <div className="cmd-row">
           <span className="cmd-row-label">Category</span>
           <div className="cmd-row-val">
-            <CategoryPicker userId={userId} value={categoryId} onChange={setCategoryId} />
+            <CategoryPicker userId={userId} value={categoryId} onChange={setCategoryId} type={type === 'expense' || type === 'income' ? type : undefined} />
           </div>
         </div>
       )}
