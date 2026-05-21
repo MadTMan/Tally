@@ -1,5 +1,5 @@
 'use client'
-import { useState } from 'react'
+import { useState, type Dispatch, type SetStateAction } from 'react'
 import { X } from 'lucide-react'
 import { useUser } from '@/hooks/useUser'
 import { useBudgetsWithSpend, createBudget, softDeleteBudget, updateBudget } from '@/hooks/useBudgets'
@@ -40,15 +40,12 @@ export default function BudgetsPage() {
   const now = new Date()
   const recurring = (budgetsData ?? []).filter(d => d.budget.type === 'recurring')
   const temporary = (budgetsData ?? []).filter(d => d.budget.type === 'temporary')
+  const daysLeft = Math.max(differenceInDays(endOfMonth(now), now), 0)
 
   const categoryMap = Object.fromEntries((categories ?? []).map(c => [c.id, c]))
 
-  function toggleCat(id: string) {
-    setBudgetCats(prev => prev.includes(id) ? prev.filter(c => c !== id) : [...prev, id])
-  }
-
-  function toggleEditCat(id: string) {
-    setEditCats(prev => prev.includes(id) ? prev.filter(c => c !== id) : [...prev, id])
+  function toggleId(setter: Dispatch<SetStateAction<string[]>>, id: string) {
+    setter(prev => prev.includes(id) ? prev.filter(c => c !== id) : [...prev, id])
   }
 
   function openEdit(entry: BudgetEntry) {
@@ -129,7 +126,6 @@ export default function BudgetsPage() {
               const pct = Math.min(effective > 0 ? spent / effective : 0, 1.2)
               const over = pct > 1
               const remaining = effective - spent
-              const daysLeft = Math.max(differenceInDays(endOfMonth(now), now), 0)
               return (
                 <div key={budget.id} className="surface surface-pad" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
@@ -323,7 +319,7 @@ export default function BudgetsPage() {
                       <button
                         key={cat.id}
                         className={`chip${budgetCats.includes(cat.id) ? ' on' : ''}`}
-                        onClick={() => toggleCat(cat.id)}>
+                        onClick={() => toggleId(setBudgetCats, cat.id)}>
                         {cat.icon} {cat.name}
                       </button>
                     ))}
@@ -411,7 +407,7 @@ export default function BudgetsPage() {
                       <button
                         key={cat.id}
                         className={`chip${editCats.includes(cat.id) ? ' on' : ''}`}
-                        onClick={() => toggleEditCat(cat.id)}>
+                        onClick={() => toggleId(setEditCats, cat.id)}>
                         {cat.icon} {cat.name}
                       </button>
                     ))}

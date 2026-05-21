@@ -54,7 +54,7 @@ function SettingsToggle({
         {description && <p style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>{description}</p>}
       </div>
       <button
-        onClick={() => !disabled && !comingSoon && onChange(!value)}
+        onClick={() => onChange(!value)}
         disabled={disabled || comingSoon}
         style={{
           width: 36, height: 20, borderRadius: 10, border: 'none', cursor: disabled || comingSoon ? 'not-allowed' : 'pointer',

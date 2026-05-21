@@ -32,14 +32,13 @@ export default function CalendarPage() {
   const days = eachDayOfInterval({ start, end })
   const startDow = getDay(start)
 
-  type DayData = { income: number; expense: number; transfers: number; txs: Transaction[] }
+  type DayData = { income: number; expense: number; txs: Transaction[] }
   const dayMap: Record<string, DayData> = {}
   for (const tx of (transactions ?? [])) {
-    if (!dayMap[tx.date]) dayMap[tx.date] = { income: 0, expense: 0, transfers: 0, txs: [] }
+    if (!dayMap[tx.date]) dayMap[tx.date] = { income: 0, expense: 0, txs: [] }
     dayMap[tx.date].txs.push(tx)
     if (tx.type === 'income') dayMap[tx.date].income += tx.amount
     if (tx.type === 'expense') dayMap[tx.date].expense += tx.amount
-    if (tx.type === 'transfer') dayMap[tx.date].transfers += 1
   }
 
   const categoryMap = Object.fromEntries((categories ?? []).map(c => [c.id, c]))

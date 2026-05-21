@@ -59,12 +59,9 @@ export function GlobalSearch({ open, onClose }: Props) {
   }, [query, user])
 
   useEffect(() => {
+    if (!open) return
     function onKey(e: KeyboardEvent) {
-      if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
-        e.preventDefault()
-        if (open) onClose(); else return
-      }
-      if (e.key === 'Escape' && open) onClose()
+      if (e.key === 'Escape') onClose()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)

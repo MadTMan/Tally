@@ -101,7 +101,7 @@ export function TransactionForm({ userId, currency = 'BDT', transaction, onSucce
       const tx = await createTransaction({ ...payload, group_expense_id: null, user_id: userId })
 
       // If transfer has a fee, create a separate expense transaction
-      const feeAmt = parseFloat(fee)
+      const feeAmt = evaluateMath(fee) ?? 0
       if (type === 'transfer' && feeAmt > 0) {
         await createTransaction({
           type: 'expense', amount: feeAmt, account_id: accountId,

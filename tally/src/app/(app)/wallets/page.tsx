@@ -40,8 +40,9 @@ export default function WalletsPage() {
     setConfirmArchive(null)
   }
 
-  const allAccounts = [...(wallets ?? []), ...(liabilities ?? [])]
-  const confirmArchiveAccount = confirmArchive ? allAccounts.find(a => a.id === confirmArchive) : null
+  const confirmArchiveAccount = confirmArchive
+    ? (wallets ?? []).find(a => a.id === confirmArchive) ?? (liabilities ?? []).find(a => a.id === confirmArchive) ?? null
+    : null
 
   return (
     <div className="page">

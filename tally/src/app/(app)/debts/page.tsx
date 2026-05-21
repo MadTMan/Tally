@@ -45,7 +45,6 @@ export default function DebtsPage() {
   const [loanAmount, setLoanAmount] = useState('')
   const [loanPerson, setLoanPerson] = useState('')
   const [loanAccount, setLoanAccount] = useState('')
-  const [loanNote, setLoanNote] = useState('')
   const [loanDueDate, setLoanDueDate] = useState('')
   const [savingLoan, setSavingLoan] = useState(false)
   const [editingEvent, setEditingEvent] = useState<DebtEvent | null>(null)
@@ -103,11 +102,10 @@ export default function DebtsPage() {
     setSavingPerson(false)
   }
 
-  function openLogLoan() {
+  function openLogLoan(personId?: string) {
     setEditingEvent(null)
     setLoanAmount('')
-    setLoanPerson('')
-    setLoanNote('')
+    setLoanPerson(personId ?? '')
     setLoanDueDate('')
     setLoanDirection('lend')
     setLoanAccount(accounts?.[0]?.id ?? '')
@@ -120,7 +118,6 @@ export default function DebtsPage() {
     setLoanAmount(String(e.amount))
     setLoanPerson(e.counterparty_id)
     setLoanAccount(e.account_id)
-    setLoanNote('')
     setLoanDueDate(e.due_date ?? '')
     const dir = e.type === 'lend' || e.type === 'repayment_made' ? 'lend' : 'borrow'
     setLoanDirection(dir)
@@ -159,7 +156,6 @@ export default function DebtsPage() {
       })
     }
     setLoanAmount('')
-    setLoanNote('')
     setLoanDueDate('')
     closeLogLoan()
     setSavingLoan(false)
@@ -205,7 +201,7 @@ export default function DebtsPage() {
         </div>
         <div className="page-actions">
           <button className="btn" onClick={() => setShowNewPerson(true)}>+ New person</button>
-          <button className="btn btn-primary" onClick={openLogLoan}>+ Log a loan</button>
+          <button className="btn btn-primary" onClick={() => openLogLoan()}>+ Log a loan</button>
         </div>
       </div>
 
@@ -341,7 +337,7 @@ export default function DebtsPage() {
                   </button>
                   <button
                     className="btn"
-                    onClick={() => { setLoanPerson(active.id); openLogLoan(); setLoanPerson(active.id) }}>
+                    onClick={() => openLogLoan(active.id)}>
                     Log event
                   </button>
                 </div>
@@ -535,16 +531,6 @@ export default function DebtsPage() {
                 />
               </div>
 
-              {/* Note */}
-              <div className="field">
-                <label className="field-label">Note (optional)</label>
-                <input
-                  className="input"
-                  placeholder="What's it for?"
-                  value={loanNote}
-                  onChange={e => setLoanNote(e.target.value)}
-                />
-              </div>
             </div>
             <div className="modal-foot">
               <button className="btn btn-ghost" onClick={closeLogLoan}>Cancel</button>
