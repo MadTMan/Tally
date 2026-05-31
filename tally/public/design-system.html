@@ -1,0 +1,1650 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tally — Design System</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700&family=Geist+Mono:wght@300;400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+  <style>
+    /* ============================================================
+       TALLY DESIGN TOKENS — single source of truth
+       Edit this block to retheme the entire app.
+       Copy changed values back to tally/src/app/globals.css.
+       ============================================================ */
+
+    :root {
+      /* ── Font families (Next.js injects these at runtime;
+            resolved here with concrete names for standalone use) ── */
+      --font-geist-sans:       'Geist', system-ui, -apple-system, sans-serif;
+      --font-geist-mono:       'Geist Mono', ui-monospace, 'SF Mono', monospace;
+      --font-instrument-serif: 'Instrument Serif', 'Times New Roman', serif;
+
+      /* ── Tally colour tokens ── */
+      --bg:        #fafaf9;
+      --surface:   #ffffff;
+      --surface-2: #f5f5f4;
+      --hover:     #f1f1f0;
+      --ink:       #0a0a0a;
+      --ink-2:     #2a2a28;
+      --muted:     #6b6b68;
+      --muted-2:   #9a9a96;
+      --line:      #ebebe8;
+      --line-2:    #dfdfdb;
+      --accent:    #0a0a0a;
+      --pos:       oklch(0.58 0.14 148);
+      --neg:       oklch(0.58 0.18 25);
+      --pos-strong:oklch(0.40 0.13 148);
+      --neg-strong:oklch(0.40 0.18 25);
+
+      /* ── Radius tokens ── */
+      --r-sm: 4px;
+      --r-md: 6px;
+      --r-lg: 10px;
+
+      /* ── Spacing ── */
+      --pad: 24px;
+
+      /* ── Transitions ── */
+      --t-fast: 120ms cubic-bezier(.2,.7,.3,1);
+      --t-med:  200ms cubic-bezier(.2,.7,.3,1);
+
+      /* ── Font aliases (used in CSS below) ── */
+      --sans:  var(--font-geist-sans), -apple-system, BlinkMacSystemFont, sans-serif;
+      --serif: var(--font-instrument-serif), 'Times New Roman', serif;
+      --mono:  var(--font-geist-mono), ui-monospace, 'SF Mono', monospace;
+
+      /* ── shadcn/ui compatibility aliases ── */
+      --background:              #fafaf9;
+      --foreground:              #0a0a0a;
+      --card:                    #ffffff;
+      --card-foreground:         #0a0a0a;
+      --popover:                 #ffffff;
+      --popover-foreground:      #0a0a0a;
+      --primary:                 #0a0a0a;
+      --primary-foreground:      #ffffff;
+      --secondary:               #f5f5f4;
+      --secondary-foreground:    #0a0a0a;
+      --muted-foreground:        #6b6b68;
+      --accent-foreground:       #0a0a0a;
+      --destructive:             oklch(0.577 0.245 27.325);
+      --border:                  #ebebe8;
+      --input:                   #ebebe8;
+      --ring:                    #0a0a0a;
+      --radius:                  0.625rem;
+      --sidebar:                 #fafaf9;
+      --sidebar-foreground:      #0a0a0a;
+      --sidebar-primary:         #0a0a0a;
+      --sidebar-primary-foreground: #ffffff;
+      --sidebar-accent:          #f1f1f0;
+      --sidebar-accent-foreground: #0a0a0a;
+      --sidebar-border:          #ebebe8;
+      --sidebar-ring:            #0a0a0a;
+    }
+
+    /* ============================================================
+       BASE RESET — verbatim from globals.css @layer base
+       ============================================================ */
+    *, *::before, *::after { box-sizing: border-box; border-color: var(--line); }
+    html, body { margin: 0; padding: 0; height: 100%; }
+    body {
+      font-family: var(--font-geist-sans), -apple-system, BlinkMacSystemFont, sans-serif;
+      font-size: 13.5px;
+      line-height: 1.45;
+      color: var(--ink);
+      background: var(--bg);
+      font-feature-settings: "ss01", "cv11", "tnum";
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+    }
+    button {
+      font-family: inherit; font-size: inherit; color: inherit;
+      background: none; border: 0; padding: 0; cursor: pointer;
+    }
+    input, textarea, select { font-family: inherit; font-size: inherit; color: inherit; }
+    input:focus, textarea:focus, select:focus { outline: none; }
+    ::selection { background: #1a1a1a; color: #fff; }
+
+    /* ============================================================
+       APP SHELL
+       ============================================================ */
+    .app {
+      display: grid;
+      grid-template-columns: 232px 1fr;
+      height: 100vh;
+      background: var(--bg);
+    }
+
+    /* ============================================================
+       SIDEBAR
+       ============================================================ */
+    .sidebar {
+      border-right: 1px solid var(--line);
+      display: flex; flex-direction: column;
+      padding: 14px 12px; gap: 18px;
+      background: var(--bg); overflow: hidden;
+    }
+    .sb-brand { display: flex; align-items: center; gap: 8px; padding: 6px 8px; font-weight: 500; letter-spacing: -0.01em; }
+    .sb-brand-mark {
+      width: 22px; height: 22px; background: var(--ink); color: #fff;
+      border-radius: 5px; display: grid; place-items: center;
+      font-family: var(--font-instrument-serif), 'Times New Roman', serif;
+      font-size: 16px; font-style: italic; line-height: 1; padding-bottom: 2px; flex: 0 0 22px;
+    }
+    .sb-brand-name { font-size: 14px; }
+    .sb-brand-sub { font-size: 11px; color: var(--muted); margin-left: 4px; }
+    .sb-section { display: flex; flex-direction: column; gap: 1px; }
+    .sb-section-head {
+      font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.08em;
+      color: var(--muted-2); padding: 4px 8px; margin-bottom: 2px;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .sb-item {
+      display: flex; align-items: center; gap: 9px;
+      padding: 5px 8px; border-radius: var(--r-sm);
+      color: var(--ink-2); cursor: pointer; position: relative;
+      font-weight: 400; transition: background var(--t-fast);
+      text-decoration: none; font-size: 13.5px;
+    }
+    .sb-item:hover { background: var(--hover); }
+    .sb-item.active { background: var(--hover); color: var(--ink); font-weight: 500; }
+    .sb-item-icon { width: 14px; height: 14px; flex: 0 0 14px; color: var(--muted); }
+    .sb-item.active .sb-item-icon { color: var(--ink); }
+    .sb-footer {
+      margin-top: auto; padding-top: 8px; border-top: 1px solid var(--line);
+      display: flex; align-items: center; gap: 8px; font-size: 12px;
+    }
+    .sb-avatar {
+      width: 22px; height: 22px; border-radius: 50%; background: var(--ink); color: #fff;
+      display: grid; place-items: center; font-size: 11px; font-weight: 500; flex: 0 0 22px;
+    }
+    .sb-item-count { margin-left: auto; font-family: var(--font-geist-mono), ui-monospace, monospace; font-size: 10.5px; color: var(--muted-2); font-variant-numeric: tabular-nums; }
+    .sb-item-kbd  { margin-left: auto; font-family: var(--font-geist-mono), ui-monospace, monospace; font-size: 10.5px; color: var(--muted-2); letter-spacing: 0; }
+    .sb-item-badge { margin-left: auto; background: var(--ink); color: #fff; font-size: 10px; padding: 1px 5px; border-radius: 999px; line-height: 1.5; }
+    .sb-section-head button { color: var(--muted); font-size: 13px; transition: color var(--t-fast), opacity var(--t-fast); user-select: none; }
+    .sb-section-head button:hover { color: var(--ink); }
+    .sb-section-head button:active { opacity: 0.6; }
+
+    /* ============================================================
+       TOPBAR
+       ============================================================ */
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 14px 28px; border-bottom: 1px solid var(--line);
+      background: rgba(250,250,249,0.85);
+      position: sticky; top: 0; z-index: 5; backdrop-filter: blur(8px);
+    }
+    .topbar-left  { display: flex; align-items: center; gap: 10px; }
+    .topbar-right { display: flex; align-items: center; gap: 8px; }
+    .crumb       { font-size: 13px; color: var(--muted); }
+    .crumb-sep   { color: var(--muted-2); margin: 0 6px; }
+    .crumb-now   { color: var(--ink); font-weight: 500; }
+    .search {
+      display: flex; align-items: center; gap: 6px; padding: 4px 10px;
+      border: 1px solid var(--line); border-radius: var(--r-md);
+      font-size: 12.5px; color: var(--muted); background: var(--surface);
+      width: 220px; cursor: text; transition: border-color var(--t-fast);
+    }
+    .search:hover { border-color: var(--line-2); }
+    .search-kbd {
+      margin-left: auto; font-family: var(--font-geist-mono), ui-monospace, monospace;
+      font-size: 10.5px; color: var(--muted-2); padding: 1px 4px;
+      border: 1px solid var(--line-2); border-radius: 3px; background: var(--surface);
+    }
+
+    /* ============================================================
+       PAGE
+       ============================================================ */
+    .main { overflow: auto; background: var(--bg); }
+    .page { padding: 32px 36px 80px; max-width: 1180px; }
+    .page-header { margin-bottom: 28px; display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; }
+    .page-title { font-family: var(--font-instrument-serif), 'Times New Roman', serif; font-style: italic; font-weight: 400; font-size: 40px; letter-spacing: -0.02em; line-height: 1; margin: 0; color: var(--ink); }
+    .page-sub   { color: var(--muted); margin-top: 6px; font-size: 13.5px; }
+    .page-actions { display: flex; gap: 8px; }
+
+    /* ============================================================
+       BUTTONS
+       ============================================================ */
+    .btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 5px 11px; border-radius: var(--r-md);
+      font-size: 12.5px; font-weight: 500; letter-spacing: -0.01em;
+      border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+      transition: background var(--t-fast), border-color var(--t-fast), box-shadow var(--t-fast), transform 80ms cubic-bezier(.2,.7,.3,1);
+      white-space: nowrap; cursor: pointer; user-select: none;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.045), inset 0 1px 0 rgba(255,255,255,0.7);
+    }
+    .btn:hover { background: var(--hover); border-color: var(--line-2); box-shadow: 0 1px 3px rgba(0,0,0,0.07), inset 0 1px 0 rgba(255,255,255,0.7); }
+    .btn:active { transform: scale(0.975) translateY(0.5px); box-shadow: 0 0 1px rgba(0,0,0,0.06), inset 0 1px 0 rgba(255,255,255,0.4); }
+    .btn:disabled { opacity: 0.42; cursor: not-allowed; transform: none; box-shadow: none; pointer-events: none; }
+    .btn-primary { background: var(--ink); color: #fff; border-color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,0.22), 0 0.5px 1px rgba(0,0,0,0.12), inset 0 1px 0 rgba(255,255,255,0.09); }
+    .btn-primary:hover { background: #171717; border-color: #171717; box-shadow: 0 2px 6px rgba(0,0,0,0.26), 0 1px 2px rgba(0,0,0,0.12), inset 0 1px 0 rgba(255,255,255,0.09); }
+    .btn-primary:active { transform: scale(0.975) translateY(0.5px); background: #0a0a0a; box-shadow: 0 0 2px rgba(0,0,0,0.2), inset 0 1px 2px rgba(0,0,0,0.15); }
+    .btn-ghost { border-color: transparent; background: transparent; box-shadow: none; }
+    .btn-ghost:hover { background: var(--hover); border-color: transparent; box-shadow: none; }
+    .btn-ghost:active { transform: scale(0.975); background: var(--line); box-shadow: none; }
+    .btn-icon { padding: 5px; width: 28px; height: 28px; justify-content: center; }
+    .btn .kbd { font-family: var(--font-geist-mono), ui-monospace, monospace; font-size: 10.5px; color: var(--muted); margin-left: 2px; }
+    .btn-primary .kbd { color: rgba(255,255,255,0.55); }
+
+    /* ============================================================
+       SURFACES / CARDS
+       ============================================================ */
+    .surface       { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); }
+    .surface-pad   { padding: 20px 22px; }
+    .surface-tight { padding: 14px 16px; }
+
+    /* ============================================================
+       STAT CLUSTER
+       ============================================================ */
+    .stat-cluster { display: grid; grid-template-columns: repeat(4,1fr); gap: 0; border: 1px solid var(--line); border-radius: var(--r-lg); overflow: hidden; background: var(--surface); }
+    .stat { padding: 18px 20px; display: flex; flex-direction: column; gap: 4px; border-right: 1px solid var(--line); }
+    .stat:last-child { border-right: 0; }
+    .stat-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+    .stat-value { font-family: var(--font-geist-mono), ui-monospace, monospace; font-size: 22px; letter-spacing: -0.02em; font-weight: 500; font-variant-numeric: tabular-nums; }
+    .stat-delta { font-size: 11.5px; color: var(--muted); font-family: var(--font-geist-mono), ui-monospace, monospace; }
+
+    /* ============================================================
+       TABLES
+       ============================================================ */
+    .tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .tbl th { text-align: left; font-weight: 400; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; padding: 8px 12px; border-bottom: 1px solid var(--line); background: var(--bg); position: sticky; top: 0; z-index: 2; }
+    .tbl td { padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+    .tbl tr:hover td { background: var(--hover); }
+    .tbl tr:last-child td { border-bottom: 0; }
+    .tbl-amount { text-align: right; font-family: var(--font-geist-mono), ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+    .tbl-narrow td { padding: 6px 12px; }
+    .tbl td .amt, .tbl-amount .amt { display: inline; }
+
+    /* ============================================================
+       TAGS, CHIPS, CATEGORY MARKERS
+       ============================================================ */
+    .cat-square { display: inline-grid; place-items: center; width: 22px; height: 22px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 5px; margin-right: 9px; vertical-align: middle; font-size: 11px; color: var(--ink-2); flex: 0 0 22px; }
+    .cat-dot { display: inline-block; width: 6px; height: 6px; background: var(--ink-2); border-radius: 50%; margin-right: 8px; vertical-align: middle; }
+    .tag { display: inline-flex; align-items: center; padding: 1px 7px; border: 1px solid var(--line-2); border-radius: 999px; font-size: 10.5px; color: var(--muted); background: var(--surface); white-space: nowrap; letter-spacing: 0.02em; }
+    .tag.solid { background: var(--ink); color: #fff; border-color: var(--ink); }
+    .chip {
+      display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px;
+      border: 1px solid var(--line); border-radius: 999px; font-size: 12px; cursor: pointer;
+      background: var(--surface); letter-spacing: -0.01em; user-select: none;
+      transition: background var(--t-fast), border-color var(--t-fast), box-shadow var(--t-fast), transform 80ms cubic-bezier(.2,.7,.3,1);
+      box-shadow: 0 1px 1.5px rgba(0,0,0,0.04);
+    }
+    .chip.on { background: var(--ink); color: #fff; border-color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,0.2), inset 0 1px 0 rgba(255,255,255,0.07); }
+    .chip:hover:not(.on) { background: var(--hover); border-color: var(--line-2); box-shadow: 0 1px 2px rgba(0,0,0,0.06); }
+    .chip.on:hover { background: #171717; border-color: #171717; }
+    .chip:active { transform: scale(0.96); }
+    .split-pill { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border: 1px solid var(--line); border-radius: 999px; font-size: 11px; color: var(--muted); }
+
+    /* ============================================================
+       FORMS
+       ============================================================ */
+    .field { display: flex; flex-direction: column; gap: 6px; }
+    .field-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+    .input, .select-field, .select, .textarea {
+      width: 100%; padding: 7px 10px; border: 1px solid var(--line);
+      border-radius: var(--r-md); background: var(--surface); color: var(--ink);
+      font-size: 13px; transition: border-color var(--t-fast);
+    }
+    .input:focus, .select-field:focus, .select:focus, .textarea:focus { border-color: var(--ink); }
+    .input.large { padding: 10px 12px; font-size: 15px; }
+
+    /* ============================================================
+       SEGMENTED CONTROL
+       ============================================================ */
+    .seg { display: inline-flex; padding: 2px; background: var(--surface-2); border-radius: var(--r-md); border: 1px solid var(--line); }
+    .seg button { padding: 4px 12px; font-size: 12px; color: var(--muted); border-radius: 4px; font-weight: 500; letter-spacing: -0.01em; transition: all var(--t-fast); user-select: none; }
+    .seg button:hover:not(.on) { color: var(--ink-2); }
+    .seg button.on { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,0.07), inset 0 1px 0 rgba(255,255,255,0.8); }
+    .seg button:active { transform: scale(0.97); }
+
+    /* ============================================================
+       AMOUNT DISPLAYS
+       ============================================================ */
+    .amount-input { font-family: var(--font-geist-mono), ui-monospace, monospace; font-size: 42px; font-weight: 500; letter-spacing: -0.02em; border: 0; width: 100%; background: transparent; padding: 0; color: var(--ink); }
+    .amount-input:focus { outline: none; }
+    .amount-input::placeholder { color: var(--muted-2); }
+    .amt { font-family: var(--font-geist-mono), ui-monospace, monospace; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+    .amt.neg { color: var(--neg); }
+    .amt.pos { color: var(--pos); }
+    .amt.neg.cum { color: var(--neg-strong); font-weight: 500; }
+    .amt.pos.cum { color: var(--pos-strong); font-weight: 500; }
+    .amt.zero { color: var(--muted); }
+    .hero-amt { font-family: var(--font-geist-mono), ui-monospace, monospace; font-size: 56px; letter-spacing: -0.04em; font-weight: 400; line-height: 1; }
+    .hero-currency { font-family: var(--font-instrument-serif), 'Times New Roman', serif; font-style: italic; font-size: 28px; color: var(--muted); margin-right: 8px; position: relative; top: -10px; }
+    .hero-line { display: flex; align-items: baseline; gap: 14px; margin-bottom: 6px; }
+    .hero-amt .currency { font-family: var(--font-instrument-serif), 'Times New Roman', serif; font-style: italic; font-size: 28px; color: var(--muted); margin-right: 8px; position: relative; top: -10px; }
+
+    /* ============================================================
+       PROGRESS BAR & RING
+       ============================================================ */
+    .bar { position: relative; width: 100%; height: 4px; background: var(--line); border-radius: 999px; overflow: hidden; }
+    .bar-fill { position: absolute; inset: 0 auto 0 0; background: var(--ink); border-radius: 999px; transition: width var(--t-med); }
+    .bar.over .bar-fill { background: repeating-linear-gradient(45deg, var(--ink) 0 4px, #4a4a48 4px 8px); }
+    .ring-wrap { position: relative; width: 64px; height: 64px; }
+    .ring-wrap svg { transform: rotate(-90deg); }
+    .ring-wrap .ring-num { position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--font-geist-mono), ui-monospace, monospace; font-size: 12px; }
+
+    /* ============================================================
+       TOGGLE
+       ============================================================ */
+    .toggle { position: relative; width: 30px; height: 18px; background: var(--line-2); border-radius: 999px; cursor: pointer; transition: background var(--t-fast); flex: 0 0 30px; border: none; user-select: none; box-shadow: inset 0 1px 2px rgba(0,0,0,0.08); }
+    .toggle::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; background: #fff; border-radius: 50%; transition: transform var(--t-fast); box-shadow: 0 1px 3px rgba(0,0,0,0.22), 0 0.5px 1px rgba(0,0,0,0.1); }
+    .toggle.on { background: var(--ink); }
+    .toggle.on::after { transform: translateX(12px); }
+    .toggle:active::after { width: 16px; }
+
+    /* ============================================================
+       AVATARS
+       ============================================================ */
+    .av-stack { display: inline-flex; }
+    .av { width: 22px; height: 22px; border-radius: 50%; background: var(--surface-2); border: 1.5px solid var(--surface); display: grid; place-items: center; font-size: 10px; font-weight: 500; color: var(--ink-2); margin-left: -6px; flex-shrink: 0; }
+    .av:first-child { margin-left: 0; }
+    .av.solid { background: var(--ink); color: #fff; }
+
+    /* ============================================================
+       MODALS
+       ============================================================ */
+    .modal-overlay { position: fixed; inset: 0; background: rgba(10,10,10,0.32); backdrop-filter: blur(2px); display: grid; place-items: center; z-index: 50; animation: fadeIn 140ms ease-out; }
+    .modal { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; width: 520px; max-width: calc(100vw - 32px); max-height: calc(100vh - 80px); overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 20px 60px rgba(0,0,0,0.18), 0 4px 12px rgba(0,0,0,0.06); animation: pop 160ms cubic-bezier(.2,.7,.3,1); }
+    .modal.wide { width: 680px; }
+    .modal-head { padding: 16px 22px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--line); }
+    .modal-title { font-size: 14px; font-weight: 500; }
+    .modal-body { padding: 22px; overflow: auto; }
+    .modal-foot { padding: 12px 22px; border-top: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; gap: 8px; background: var(--surface); }
+    .modal-close { color: var(--muted); }
+    .modal-close:hover { color: var(--ink); }
+
+    /* ============================================================
+       COMMAND DIALOG
+       ============================================================ */
+    .cmd-overlay { position: fixed; inset: 0; background: rgba(10,10,10,0.28); display: grid; place-items: flex-start center; padding-top: 14vh; z-index: 60; animation: fadeIn 120ms; }
+    .cmd { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; width: 560px; max-width: calc(100vw - 32px); box-shadow: 0 24px 64px rgba(0,0,0,0.22), 0 8px 16px rgba(0,0,0,0.06); overflow: hidden; animation: pop 160ms cubic-bezier(.2,.7,.3,1); }
+    .cmd-type-row { display: flex; padding: 10px 14px; gap: 14px; border-bottom: 1px solid var(--line); background: var(--bg); }
+    .cmd-type-row button { font-size: 12px; color: var(--muted); position: relative; padding: 2px 0; letter-spacing: -0.01em; transition: color var(--t-fast); user-select: none; }
+    .cmd-type-row button:hover { color: var(--ink-2); }
+    .cmd-type-row button.on { color: var(--ink); font-weight: 500; }
+    .cmd-type-row button.on::after { content: ""; position: absolute; left: 0; right: 0; bottom: -11px; height: 1.5px; background: var(--ink); border-radius: 1px; }
+    .cmd-amount { padding: 22px 22px 8px; }
+    .cmd-row { padding: 10px 22px; display: grid; grid-template-columns: 96px 1fr; align-items: center; gap: 12px; border-top: 1px solid var(--line); }
+    .cmd-row-label { color: var(--muted); font-size: 12px; }
+    .cmd-row-val { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .cmd-foot { padding: 10px 14px; border-top: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; background: var(--bg); font-size: 11.5px; color: var(--muted); }
+    .cmd-foot .hints { display: flex; gap: 14px; }
+    .cmd-foot .hints span { display: flex; align-items: center; gap: 5px; }
+
+    /* ============================================================
+       TOAST
+       ============================================================ */
+    .toast-custom { background: var(--ink); color: #fff; padding: 9px 14px; border-radius: 999px; font-size: 12.5px; display: flex; align-items: center; gap: 12px; box-shadow: 0 8px 24px rgba(0,0,0,0.18); }
+
+    /* ============================================================
+       EMPTY STATE
+       ============================================================ */
+    .empty { padding: 48px 24px; text-align: center; color: var(--muted); }
+    .empty-glyph { width: 36px; height: 36px; border: 1px dashed var(--line-2); border-radius: 8px; margin: 0 auto 12px; }
+
+    /* ============================================================
+       LIST ROWS
+       ============================================================ */
+    .list-row { display: flex; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); gap: 14px; }
+    .list-row:last-child { border-bottom: 0; }
+
+    /* ============================================================
+       SPARKLINE
+       ============================================================ */
+    .spark { display: flex; align-items: flex-end; gap: 2px; height: 22px; }
+    .spark span { flex: 1; background: var(--ink-2); opacity: 0.18; border-radius: 1px; }
+    .spark span.cur { opacity: 1; background: var(--ink); }
+
+    /* ============================================================
+       CALENDAR
+       ============================================================ */
+    .cal { display: grid; grid-template-columns: repeat(7,1fr); border: 1px solid var(--line); border-radius: var(--r-lg); overflow: hidden; background: var(--surface); }
+    .cal-head { padding: 8px 10px; font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); border-bottom: 1px solid var(--line); border-right: 1px solid var(--line); background: var(--bg); }
+    .cal-head:nth-child(7n) { border-right: 0; }
+    .cal-cell { min-height: 96px; padding: 8px 10px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 4px; position: relative; cursor: pointer; transition: background var(--t-fast); }
+    .cal-cell:hover { background: var(--hover); }
+    .cal-cell:nth-child(7n) { border-right: 0; }
+    .cal-cell.muted { color: var(--muted-2); background: var(--bg); }
+    .cal-cell.today .cal-day { background: var(--ink); color: #fff; }
+    .cal-cell.selected { background: var(--hover); }
+    .cal-day { font-size: 12px; font-weight: 500; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%; }
+    .cal-amt { font-family: var(--font-geist-mono), ui-monospace, monospace; font-size: 11px; color: var(--ink-2); margin-top: auto; }
+    .cal-marks { display: flex; gap: 3px; flex-wrap: wrap; }
+    .cal-mark { width: 4px; height: 4px; border-radius: 50%; background: var(--ink-2); }
+    .cal-mark.neg { background: var(--neg); }
+    .cal-mark.pos { background: var(--pos); }
+
+    /* ============================================================
+       LINKS, DIVIDERS, KBD, MISC
+       ============================================================ */
+    .link { color: var(--ink); text-decoration: none; border-bottom: 1px solid var(--line-2); transition: border-color var(--t-fast); cursor: pointer; }
+    .link:hover { border-color: var(--ink); }
+    .divider { height: 1px; background: var(--line); }
+    .dot-sep { color: var(--muted-2); margin: 0 6px; }
+    .kbd-key { font-family: var(--font-geist-mono), ui-monospace, monospace; font-size: 10.5px; color: var(--muted); padding: 1px 5px; border: 1px solid var(--line-2); border-radius: 3px; background: var(--surface); line-height: 1.4; }
+
+    /* ============================================================
+       LAYOUT UTILITIES
+       ============================================================ */
+    .row         { display: flex; align-items: center; gap: 8px; }
+    .row-between { display: flex; align-items: center; justify-content: space-between; }
+    .col         { display: flex; flex-direction: column; }
+    .scroll-x    { overflow-x: auto; }
+    .sticky-side-head { position: sticky; top: 0; background: var(--bg); }
+
+    /* ============================================================
+       TEXT UTILITIES
+       ============================================================ */
+    .muted   { color: var(--muted); }
+    .muted-2 { color: var(--muted-2); }
+    .mono    { font-family: var(--font-geist-mono), ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+    .num     { font-family: var(--font-geist-mono), ui-monospace, monospace; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+    .serif   { font-family: var(--font-instrument-serif), 'Times New Roman', serif; font-style: italic; font-weight: 400; }
+
+    /* ============================================================
+       BOTTOM NAV (mobile)
+       ============================================================ */
+    .bottom-nav { display: none; }
+    .bottom-nav-item { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; flex: 1; padding: 6px 0; color: var(--muted); font-size: 10px; text-decoration: none; letter-spacing: 0.02em; transition: color var(--t-fast); }
+    .bottom-nav-item.active { color: var(--ink); font-weight: 500; }
+
+    /* ============================================================
+       KEYFRAMES
+       ============================================================ */
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    @keyframes pop    { from { opacity: 0; transform: scale(.97) translateY(4px); } to { opacity: 1; transform: scale(1) translateY(0); } }
+    @keyframes spin   { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    @keyframes pulse  { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+
+    /* ============================================================
+       MOBILE
+       ============================================================ */
+    @media (max-width: 768px) {
+      .app { grid-template-columns: 1fr; }
+      .sidebar { display: none; }
+      .bottom-nav { display: flex; position: fixed; bottom: 0; left: 0; right: 0; height: 56px; background: var(--surface); border-top: 1px solid var(--line); z-index: 40; padding-bottom: env(safe-area-inset-bottom, 0px); }
+      .page { padding: 20px 16px 80px; }
+      .stat-cluster { grid-template-columns: repeat(2,1fr); }
+      .fab-fixed { bottom: 72px !important; }
+    }
+
+    /* ============================================================
+       DESIGN SYSTEM CHROME
+       (showcase-only styles — not part of the app)
+       ============================================================ */
+    .ds-root { display: grid; grid-template-columns: 220px 1fr; min-height: 100vh; }
+    .ds-nav {
+      position: sticky; top: 0; height: 100vh; overflow-y: auto;
+      border-right: 1px solid var(--line); padding: 20px 0;
+      background: var(--bg); flex-shrink: 0;
+    }
+    .ds-nav-title { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted-2); padding: 4px 20px 10px; }
+    .ds-nav a { display: block; padding: 4px 20px; font-size: 12.5px; color: var(--ink-2); text-decoration: none; border-radius: 0; transition: background var(--t-fast), color var(--t-fast); }
+    .ds-nav a:hover { background: var(--hover); color: var(--ink); }
+    .ds-nav a.active { background: var(--hover); color: var(--ink); font-weight: 500; }
+    .ds-content { padding: 40px 52px 120px; max-width: 900px; }
+    .ds-section { margin-bottom: 64px; }
+    .ds-section-title { font-family: var(--font-instrument-serif), 'Times New Roman', serif; font-style: italic; font-size: 28px; letter-spacing: -0.02em; margin: 0 0 4px; font-weight: 400; }
+    .ds-section-desc { color: var(--muted); font-size: 12.5px; margin: 0 0 24px; line-height: 1.5; }
+    .ds-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 14px; }
+    .ds-label { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted-2); margin-bottom: 8px; }
+    .ds-block { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 24px; margin-bottom: 14px; }
+    .ds-block-inset { background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 24px; margin-bottom: 14px; }
+    .ds-divider { height: 1px; background: var(--line); margin: 32px 0; }
+    .ds-header { margin-bottom: 48px; padding-bottom: 24px; border-bottom: 1px solid var(--line); }
+    .ds-header h1 { font-family: var(--font-instrument-serif), 'Times New Roman', serif; font-style: italic; font-size: 48px; letter-spacing: -0.03em; margin: 0 0 6px; font-weight: 400; line-height: 1; }
+    .ds-header p { color: var(--muted); font-size: 13.5px; margin: 0; }
+    .ds-token-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; }
+    .ds-token { display: flex; flex-direction: column; gap: 6px; }
+    .ds-swatch { height: 40px; border-radius: var(--r-md); border: 1px solid var(--line); }
+    .ds-token-name { font-family: var(--font-geist-mono), ui-monospace, monospace; font-size: 10.5px; color: var(--ink-2); }
+    .ds-token-val  { font-family: var(--font-geist-mono), ui-monospace, monospace; font-size: 10px; color: var(--muted); }
+    .ds-r-row { display: flex; align-items: center; gap: 16px; }
+    .ds-r-box { display: flex; align-items: center; gap: 10px; }
+    .ds-r-demo { width: 48px; height: 28px; background: var(--ink-2); }
+    .ds-anim-row { display: flex; gap: 20px; align-items: center; flex-wrap: wrap; }
+    .ds-anim-box { width: 48px; height: 48px; background: var(--ink); border-radius: var(--r-md); cursor: pointer; }
+    .ds-type-row { display: flex; flex-direction: column; gap: 14px; }
+    .ds-type-item { display: flex; align-items: baseline; gap: 14px; }
+    .ds-type-meta { font-size: 10.5px; color: var(--muted); font-family: var(--font-geist-mono), ui-monospace, monospace; width: 140px; flex-shrink: 0; }
+    .ds-sidebar-preview { border: 1px solid var(--line); border-radius: var(--r-lg); overflow: hidden; height: 320px; display: flex; }
+    .ds-sidebar-preview .sidebar { width: 200px; height: 100%; flex-shrink: 0; border-right: 1px solid var(--line); }
+    .ds-sidebar-preview .main-preview { flex: 1; padding: 16px; background: var(--bg); }
+    .ds-mini-topbar { border: 1px solid var(--line); border-radius: var(--r-lg); overflow: hidden; }
+  </style>
+</head>
+<body>
+
+<div class="ds-root">
+
+  <!-- ── Left nav ── -->
+  <nav class="ds-nav">
+    <div class="ds-nav-title">Tally Design System</div>
+    <a href="#tokens">Tokens</a>
+    <a href="#typography">Typography</a>
+    <a href="#buttons">Buttons</a>
+    <a href="#surfaces">Surfaces</a>
+    <a href="#stats">Stat Cluster</a>
+    <a href="#tables">Tables</a>
+    <a href="#forms">Forms</a>
+    <a href="#segmented">Segmented Control</a>
+    <a href="#amounts">Amount Displays</a>
+    <a href="#tags">Tags &amp; Chips</a>
+    <a href="#progress">Progress</a>
+    <a href="#toggle">Toggle</a>
+    <a href="#avatars">Avatars</a>
+    <a href="#misc">Links, KBD &amp; Misc</a>
+    <a href="#calendar">Calendar</a>
+    <a href="#modals">Modals</a>
+    <a href="#command">Command Dialog</a>
+    <a href="#toast">Toast</a>
+    <a href="#empty">Empty States</a>
+    <a href="#sidebar-preview">Sidebar</a>
+    <a href="#topbar-preview">Topbar &amp; Search</a>
+    <a href="#animations">Animations</a>
+    <a href="#layout">Layout Utilities</a>
+  </nav>
+
+  <!-- ── Main content ── -->
+  <main class="ds-content">
+
+    <div class="ds-header">
+      <h1>Tally</h1>
+      <p>Design system reference — all primitive tokens and components. Edit <code>:root</code> at the top of this file to retheme, then copy changed values back to <code>globals.css</code>.</p>
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════════════
+         TOKENS
+    ═══════════════════════════════════════════════════════════ -->
+    <section class="ds-section" id="tokens">
+      <h2 class="ds-section-title">Tokens</h2>
+      <p class="ds-section-desc">CSS custom properties defined in <code>:root</code>. Edit once here, cascades everywhere.</p>
+
+      <div class="ds-label">Colours</div>
+      <div class="ds-token-grid">
+        <div class="ds-token">
+          <div class="ds-swatch" style="background:var(--bg)"></div>
+          <div class="ds-token-name">--bg</div>
+          <div class="ds-token-val">#fafaf9</div>
+        </div>
+        <div class="ds-token">
+          <div class="ds-swatch" style="background:var(--surface)"></div>
+          <div class="ds-token-name">--surface</div>
+          <div class="ds-token-val">#ffffff</div>
+        </div>
+        <div class="ds-token">
+          <div class="ds-swatch" style="background:var(--surface-2)"></div>
+          <div class="ds-token-name">--surface-2</div>
+          <div class="ds-token-val">#f5f5f4</div>
+        </div>
+        <div class="ds-token">
+          <div class="ds-swatch" style="background:var(--hover)"></div>
+          <div class="ds-token-name">--hover</div>
+          <div class="ds-token-val">#f1f1f0</div>
+        </div>
+        <div class="ds-token">
+          <div class="ds-swatch" style="background:var(--ink)"></div>
+          <div class="ds-token-name">--ink</div>
+          <div class="ds-token-val">#0a0a0a</div>
+        </div>
+        <div class="ds-token">
+          <div class="ds-swatch" style="background:var(--ink-2)"></div>
+          <div class="ds-token-name">--ink-2</div>
+          <div class="ds-token-val">#2a2a28</div>
+        </div>
+        <div class="ds-token">
+          <div class="ds-swatch" style="background:var(--muted)"></div>
+          <div class="ds-token-name">--muted</div>
+          <div class="ds-token-val">#6b6b68</div>
+        </div>
+        <div class="ds-token">
+          <div class="ds-swatch" style="background:var(--muted-2)"></div>
+          <div class="ds-token-name">--muted-2</div>
+          <div class="ds-token-val">#9a9a96</div>
+        </div>
+        <div class="ds-token">
+          <div class="ds-swatch" style="background:var(--line); border: 1px solid #e0e0dc;"></div>
+          <div class="ds-token-name">--line</div>
+          <div class="ds-token-val">#ebebe8</div>
+        </div>
+        <div class="ds-token">
+          <div class="ds-swatch" style="background:var(--line-2); border: 1px solid #e0e0dc;"></div>
+          <div class="ds-token-name">--line-2</div>
+          <div class="ds-token-val">#dfdfdb</div>
+        </div>
+        <div class="ds-token">
+          <div class="ds-swatch" style="background:var(--pos)"></div>
+          <div class="ds-token-name">--pos</div>
+          <div class="ds-token-val">oklch(0.58 0.14 148)</div>
+        </div>
+        <div class="ds-token">
+          <div class="ds-swatch" style="background:var(--neg)"></div>
+          <div class="ds-token-name">--neg</div>
+          <div class="ds-token-val">oklch(0.58 0.18 25)</div>
+        </div>
+        <div class="ds-token">
+          <div class="ds-swatch" style="background:var(--pos-strong)"></div>
+          <div class="ds-token-name">--pos-strong</div>
+          <div class="ds-token-val">oklch(0.40 0.13 148)</div>
+        </div>
+        <div class="ds-token">
+          <div class="ds-swatch" style="background:var(--neg-strong)"></div>
+          <div class="ds-token-name">--neg-strong</div>
+          <div class="ds-token-val">oklch(0.40 0.18 25)</div>
+        </div>
+        <div class="ds-token">
+          <div class="ds-swatch" style="background:var(--destructive)"></div>
+          <div class="ds-token-name">--destructive</div>
+          <div class="ds-token-val">oklch(0.577 0.245 27)</div>
+        </div>
+      </div>
+
+      <div class="ds-divider"></div>
+
+      <div class="ds-label">Radius</div>
+      <div class="ds-r-row" style="margin-bottom:20px">
+        <div class="ds-r-box">
+          <div class="ds-r-demo" style="border-radius:var(--r-sm)"></div>
+          <div>
+            <div class="ds-token-name">--r-sm</div>
+            <div class="ds-token-val">4px</div>
+          </div>
+        </div>
+        <div class="ds-r-box">
+          <div class="ds-r-demo" style="border-radius:var(--r-md)"></div>
+          <div>
+            <div class="ds-token-name">--r-md</div>
+            <div class="ds-token-val">6px</div>
+          </div>
+        </div>
+        <div class="ds-r-box">
+          <div class="ds-r-demo" style="border-radius:var(--r-lg)"></div>
+          <div>
+            <div class="ds-token-name">--r-lg</div>
+            <div class="ds-token-val">10px</div>
+          </div>
+        </div>
+        <div class="ds-r-box">
+          <div class="ds-r-demo" style="border-radius:12px"></div>
+          <div>
+            <div class="ds-token-name">modal</div>
+            <div class="ds-token-val">12px (hardcoded)</div>
+          </div>
+        </div>
+        <div class="ds-r-box">
+          <div class="ds-r-demo" style="border-radius:14px"></div>
+          <div>
+            <div class="ds-token-name">cmd</div>
+            <div class="ds-token-val">14px (hardcoded)</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="ds-label">Spacing</div>
+      <div class="row" style="margin-bottom:20px;align-items:stretch">
+        <div style="width:var(--pad);background:var(--ink-2);opacity:0.15;border-radius:2px;min-height:32px"></div>
+        <div>
+          <div class="ds-token-name">--pad</div>
+          <div class="ds-token-val">24px — base page padding unit</div>
+        </div>
+      </div>
+
+      <div class="ds-label">Transitions</div>
+      <div class="ds-token-grid" style="grid-template-columns:1fr 1fr">
+        <div class="ds-token" style="flex-direction:row;align-items:center;gap:12px">
+          <div style="width:32px;height:32px;background:var(--ink);border-radius:var(--r-md);transition:transform var(--t-fast)" onmouseover="this.style.transform='scale(1.2)'" onmouseout="this.style.transform=''"></div>
+          <div>
+            <div class="ds-token-name">--t-fast</div>
+            <div class="ds-token-val">120ms cubic-bezier(.2,.7,.3,1)</div>
+          </div>
+        </div>
+        <div class="ds-token" style="flex-direction:row;align-items:center;gap:12px">
+          <div style="width:32px;height:32px;background:var(--ink);border-radius:var(--r-md);transition:transform var(--t-med)" onmouseover="this.style.transform='scale(1.2)'" onmouseout="this.style.transform=''"></div>
+          <div>
+            <div class="ds-token-name">--t-med</div>
+            <div class="ds-token-val">200ms cubic-bezier(.2,.7,.3,1)</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════════════════════
+         TYPOGRAPHY
+    ═══════════════════════════════════════════════════════════ -->
+    <section class="ds-section" id="typography">
+      <h2 class="ds-section-title">Typography</h2>
+      <p class="ds-section-desc">Three typefaces — sans, mono, serif. System font stacks as fallbacks.</p>
+
+      <div class="ds-block">
+        <div class="ds-type-row">
+          <div class="ds-type-item">
+            <div class="ds-type-meta">page-title / serif 40px</div>
+            <div class="page-title">Dashboard</div>
+          </div>
+          <div class="ds-type-item">
+            <div class="ds-type-meta">serif / ds-section-title 28px</div>
+            <div style="font-family:var(--font-instrument-serif),'Times New Roman',serif;font-style:italic;font-size:28px;font-weight:400;letter-spacing:-0.02em">Transactions</div>
+          </div>
+          <div class="ds-type-item">
+            <div class="ds-type-meta">body / 13.5px</div>
+            <div>The quick brown fox jumps over the lazy dog</div>
+          </div>
+          <div class="ds-type-item">
+            <div class="ds-type-meta">.muted / 13.5px</div>
+            <div class="muted">Secondary text and supporting copy</div>
+          </div>
+          <div class="ds-type-item">
+            <div class="ds-type-meta">.muted-2 / 13.5px</div>
+            <div class="muted-2">Tertiary hints, placeholders</div>
+          </div>
+          <div class="ds-type-item">
+            <div class="ds-type-meta">hero-amt / mono 56px</div>
+            <div class="hero-amt">12,450</div>
+          </div>
+          <div class="ds-type-item">
+            <div class="ds-type-meta">stat-value / mono 22px</div>
+            <div class="stat-value">3,240.00</div>
+          </div>
+          <div class="ds-type-item">
+            <div class="ds-type-meta">.mono tabular</div>
+            <div class="mono">1,234,567.89</div>
+          </div>
+          <div class="ds-type-item">
+            <div class="ds-type-meta">uppercase label</div>
+            <div class="stat-label">Total balance</div>
+          </div>
+          <div class="ds-type-item">
+            <div class="ds-type-meta">page-sub / muted</div>
+            <div class="page-sub">27 transactions this month</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="ds-label" style="margin-top:20px">Utility classes</div>
+      <div class="ds-row">
+        <span class="mono">mono</span>
+        <span class="num">num</span>
+        <span class="serif">serif</span>
+        <span class="muted">muted</span>
+        <span class="muted-2">muted-2</span>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════════════════════
+         BUTTONS
+    ═══════════════════════════════════════════════════════════ -->
+    <section class="ds-section" id="buttons">
+      <h2 class="ds-section-title">Buttons</h2>
+      <p class="ds-section-desc">All button variants — hover and click to test transitions.</p>
+
+      <div class="ds-label">Default (.btn)</div>
+      <div class="ds-row">
+        <button class="btn">Default</button>
+        <button class="btn">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          With icon
+        </button>
+        <button class="btn">Add transaction <span class="kbd">N</span></button>
+        <button class="btn" disabled>Disabled</button>
+      </div>
+
+      <div class="ds-label">Primary (.btn.btn-primary)</div>
+      <div class="ds-row">
+        <button class="btn btn-primary">Save changes</button>
+        <button class="btn btn-primary">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          New budget
+        </button>
+        <button class="btn btn-primary">Submit <span class="kbd">↵</span></button>
+        <button class="btn btn-primary" disabled>Disabled</button>
+      </div>
+
+      <div class="ds-label">Ghost (.btn.btn-ghost)</div>
+      <div class="ds-row">
+        <button class="btn btn-ghost">Cancel</button>
+        <button class="btn btn-ghost">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+          Edit
+        </button>
+      </div>
+
+      <div class="ds-label">Icon (.btn.btn-icon)</div>
+      <div class="ds-row">
+        <button class="btn btn-icon" title="Add">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        </button>
+        <button class="btn btn-icon" title="Close">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+        <button class="btn btn-icon btn-ghost" title="Settings">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </button>
+        <button class="btn btn-icon btn-primary" title="Add primary">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        </button>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════════════════════
+         SURFACES
+    ═══════════════════════════════════════════════════════════ -->
+    <section class="ds-section" id="surfaces">
+      <h2 class="ds-section-title">Surfaces</h2>
+      <p class="ds-section-desc">White card container with border. Two padding variants.</p>
+      <div class="surface surface-pad" style="margin-bottom:12px">
+        <div class="ds-label">surface + surface-pad (20px 22px)</div>
+        <div style="margin-top:8px">Card content goes here. Background is white, 1px line border, r-lg radius.</div>
+      </div>
+      <div class="surface surface-tight">
+        <div class="ds-label">surface + surface-tight (14px 16px)</div>
+        <div style="margin-top:8px">Compact variant — used for dense data rows.</div>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════════════════════
+         STAT CLUSTER
+    ═══════════════════════════════════════════════════════════ -->
+    <section class="ds-section" id="stats">
+      <h2 class="ds-section-title">Stat Cluster</h2>
+      <p class="ds-section-desc">Four-column (2-col on mobile) grouped KPI strip.</p>
+      <div class="stat-cluster">
+        <div class="stat">
+          <div class="stat-label">Balance</div>
+          <div class="stat-value">12,450</div>
+          <div class="stat-delta amt pos">+240 this month</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Income</div>
+          <div class="stat-value">4,800</div>
+          <div class="stat-delta amt pos">+12.4%</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Expenses</div>
+          <div class="stat-value">3,240</div>
+          <div class="stat-delta amt neg">−8.2%</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Savings rate</div>
+          <div class="stat-value">32%</div>
+          <div class="stat-delta muted">vs 28% last month</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════════════════════
+         TABLES
+    ═══════════════════════════════════════════════════════════ -->
+    <section class="ds-section" id="tables">
+      <h2 class="ds-section-title">Tables</h2>
+      <p class="ds-section-desc">Hover rows to test state. <code>.tbl-narrow</code> for dense rows, <code>.tbl-amount</code> for right-aligned numeric columns.</p>
+
+      <div class="surface" style="overflow:hidden;margin-bottom:16px">
+        <table class="tbl">
+          <thead>
+            <tr>
+              <th>Description</th>
+              <th>Category</th>
+              <th>Date</th>
+              <th class="tbl-amount">Amount</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><span class="cat-square">🛒</span>Supermarket</td>
+              <td><span class="tag">Groceries</span></td>
+              <td class="muted">31 May</td>
+              <td class="tbl-amount"><span class="amt neg">−84.20</span></td>
+            </tr>
+            <tr>
+              <td><span class="cat-square">💼</span>Salary</td>
+              <td><span class="tag">Income</span></td>
+              <td class="muted">30 May</td>
+              <td class="tbl-amount"><span class="amt pos">+4,800.00</span></td>
+            </tr>
+            <tr>
+              <td><span class="cat-square">🏠</span>Rent</td>
+              <td><span class="tag">Housing</span></td>
+              <td class="muted">1 May</td>
+              <td class="tbl-amount"><span class="amt neg">−1,200.00</span></td>
+            </tr>
+            <tr>
+              <td><span class="cat-square">☕</span>Coffee</td>
+              <td><span class="tag">Dining</span></td>
+              <td class="muted">29 May</td>
+              <td class="tbl-amount"><span class="amt neg">−4.50</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="ds-label">Narrow variant (.tbl.tbl-narrow)</div>
+      <div class="surface" style="overflow:hidden">
+        <table class="tbl tbl-narrow">
+          <thead><tr><th>Name</th><th>Type</th><th class="tbl-amount">Balance</th></tr></thead>
+          <tbody>
+            <tr><td>Checking</td><td class="muted">Bank</td><td class="tbl-amount"><span class="amt pos">5,240.00</span></td></tr>
+            <tr><td>Savings</td><td class="muted">Bank</td><td class="tbl-amount"><span class="amt pos">8,100.00</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════════════════════
+         FORMS
+    ═══════════════════════════════════════════════════════════ -->
+    <section class="ds-section" id="forms">
+      <h2 class="ds-section-title">Forms</h2>
+      <p class="ds-section-desc">Field wrapper with uppercase label. Click inputs to test focus (border turns --ink).</p>
+      <div class="ds-block" style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+        <div class="field">
+          <label class="field-label">Description</label>
+          <input class="input" type="text" placeholder="e.g. Supermarket">
+        </div>
+        <div class="field">
+          <label class="field-label">Amount</label>
+          <input class="input" type="text" placeholder="0.00">
+        </div>
+        <div class="field">
+          <label class="field-label">Category</label>
+          <select class="select">
+            <option>Groceries</option>
+            <option>Housing</option>
+            <option>Transport</option>
+          </select>
+        </div>
+        <div class="field">
+          <label class="field-label">Date</label>
+          <input class="input" type="date">
+        </div>
+        <div class="field" style="grid-column:1/-1">
+          <label class="field-label">Notes</label>
+          <textarea class="textarea" rows="3" placeholder="Optional notes…"></textarea>
+        </div>
+        <div class="field" style="grid-column:1/-1">
+          <label class="field-label">Large input</label>
+          <input class="input large" type="text" placeholder="Larger variant (15px)">
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════════════════════
+         SEGMENTED CONTROL
+    ═══════════════════════════════════════════════════════════ -->
+    <section class="ds-section" id="segmented">
+      <h2 class="ds-section-title">Segmented Control</h2>
+      <p class="ds-section-desc">Click to toggle active segment (JavaScript below).</p>
+      <div class="ds-row">
+        <div class="seg" id="seg1">
+          <button class="on" onclick="setSeg('seg1',this)">All</button>
+          <button onclick="setSeg('seg1',this)">Income</button>
+          <button onclick="setSeg('seg1',this)">Expense</button>
+        </div>
+        <div class="seg" id="seg2">
+          <button class="on" onclick="setSeg('seg2',this)">Weekly</button>
+          <button onclick="setSeg('seg2',this)">Monthly</button>
+          <button onclick="setSeg('seg2',this)">Yearly</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════════════════════
+         AMOUNT DISPLAYS
+    ═══════════════════════════════════════════════════════════ -->
+    <section class="ds-section" id="amounts">
+      <h2 class="ds-section-title">Amount Displays</h2>
+      <p class="ds-section-desc">All signed-amount variants and hero display.</p>
+
+      <div class="ds-label">.amt variants</div>
+      <div class="ds-block">
+        <div class="ds-row" style="flex-wrap:wrap;gap:20px">
+          <div><div class="ds-token-val" style="margin-bottom:4px">.amt.pos</div><span class="amt pos">+1,240.00</span></div>
+          <div><div class="ds-token-val" style="margin-bottom:4px">.amt.neg</div><span class="amt neg">−580.00</span></div>
+          <div><div class="ds-token-val" style="margin-bottom:4px">.amt.pos.cum</div><span class="amt pos cum">+3,400.00</span></div>
+          <div><div class="ds-token-val" style="margin-bottom:4px">.amt.neg.cum</div><span class="amt neg cum">−1,100.00</span></div>
+          <div><div class="ds-token-val" style="margin-bottom:4px">.amt.zero</div><span class="amt zero">0.00</span></div>
+        </div>
+      </div>
+
+      <div class="ds-label" style="margin-top:20px">Hero display (.hero-amt)</div>
+      <div class="ds-block">
+        <div class="hero-line">
+          <div class="hero-amt"><span class="currency">$</span>12,450</div>
+          <span class="amt pos" style="font-size:13.5px">+240 this month</span>
+        </div>
+        <div class="page-sub">Total balance across all accounts</div>
+      </div>
+
+      <div class="ds-label" style="margin-top:20px">Amount input (.amount-input)</div>
+      <div class="ds-block">
+        <input class="amount-input" type="text" placeholder="0.00" style="max-width:300px">
+        <div class="muted-2" style="font-size:11px;margin-top:6px">42px monospace — used in the transaction command dialog</div>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════════════════════
+         TAGS & CHIPS
+    ═══════════════════════════════════════════════════════════ -->
+    <section class="ds-section" id="tags">
+      <h2 class="ds-section-title">Tags &amp; Chips</h2>
+      <p class="ds-section-desc">Static tags, interactive chips, category markers.</p>
+
+      <div class="ds-label">Tags (.tag)</div>
+      <div class="ds-row" style="margin-bottom:16px">
+        <span class="tag">Groceries</span>
+        <span class="tag">Transport</span>
+        <span class="tag solid">Income</span>
+        <span class="tag solid">Active</span>
+      </div>
+
+      <div class="ds-label">Chips (.chip) — click to toggle</div>
+      <div class="ds-row" style="margin-bottom:16px">
+        <button class="chip on" onclick="this.classList.toggle('on')">Expense</button>
+        <button class="chip" onclick="this.classList.toggle('on')">Income</button>
+        <button class="chip" onclick="this.classList.toggle('on')">Transfer</button>
+        <button class="chip" onclick="this.classList.toggle('on')">Recurring</button>
+      </div>
+
+      <div class="ds-label">Category markers</div>
+      <div class="ds-row" style="margin-bottom:16px;flex-wrap:wrap">
+        <span><span class="cat-square">🛒</span>Groceries</span>
+        <span><span class="cat-square">🏠</span>Housing</span>
+        <span><span class="cat-square">🚗</span>Transport</span>
+        <span><span class="cat-dot"></span>Income</span>
+        <span><span class="cat-dot" style="background:var(--neg)"></span>Expense</span>
+      </div>
+
+      <div class="ds-label">Split pill</div>
+      <div class="ds-row">
+        <span class="split-pill">
+          <span class="amt pos">+1,200</span>
+          <span class="muted-2">·</span>
+          <span class="amt neg">−800</span>
+        </span>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════════════════════
+         PROGRESS
+    ═══════════════════════════════════════════════════════════ -->
+    <section class="ds-section" id="progress">
+      <h2 class="ds-section-title">Progress</h2>
+      <p class="ds-section-desc">Horizontal bar (used in budgets) and circular ring.</p>
+
+      <div class="ds-label">Bar (.bar / .bar-fill)</div>
+      <div class="ds-block" style="display:flex;flex-direction:column;gap:12px">
+        <div>
+          <div class="ds-token-val" style="margin-bottom:6px">40% used</div>
+          <div class="bar"><div class="bar-fill" style="width:40%"></div></div>
+        </div>
+        <div>
+          <div class="ds-token-val" style="margin-bottom:6px">78% used</div>
+          <div class="bar"><div class="bar-fill" style="width:78%"></div></div>
+        </div>
+        <div>
+          <div class="ds-token-val" style="margin-bottom:6px">Over budget (.bar.over)</div>
+          <div class="bar over"><div class="bar-fill" style="width:100%"></div></div>
+        </div>
+      </div>
+
+      <div class="ds-label" style="margin-top:20px">Progress ring (.ring-wrap)</div>
+      <div class="ds-row">
+        <div class="ring-wrap">
+          <svg width="64" height="64" viewBox="0 0 64 64">
+            <circle cx="32" cy="32" r="26" fill="none" stroke="var(--line)" stroke-width="5"/>
+            <circle cx="32" cy="32" r="26" fill="none" stroke="var(--ink)" stroke-width="5" stroke-dasharray="163.4" stroke-dashoffset="98"/>
+          </svg>
+          <div class="ring-num">40%</div>
+        </div>
+        <div class="ring-wrap">
+          <svg width="64" height="64" viewBox="0 0 64 64">
+            <circle cx="32" cy="32" r="26" fill="none" stroke="var(--line)" stroke-width="5"/>
+            <circle cx="32" cy="32" r="26" fill="none" stroke="var(--pos)" stroke-width="5" stroke-dasharray="163.4" stroke-dashoffset="41"/>
+          </svg>
+          <div class="ring-num" style="color:var(--pos)">75%</div>
+        </div>
+      </div>
+
+      <div class="ds-label" style="margin-top:20px">Sparkline (.spark)</div>
+      <div class="ds-row">
+        <div class="spark" style="width:80px">
+          <span style="height:40%"></span>
+          <span style="height:60%"></span>
+          <span style="height:45%"></span>
+          <span style="height:80%"></span>
+          <span style="height:55%"></span>
+          <span class="cur" style="height:70%"></span>
+        </div>
+        <div class="muted-2" style="font-size:11px">Current bar is full opacity</div>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════════════════════
+         TOGGLE
+    ═══════════════════════════════════════════════════════════ -->
+    <section class="ds-section" id="toggle">
+      <h2 class="ds-section-title">Toggle</h2>
+      <p class="ds-section-desc">Click to switch state.</p>
+      <div class="ds-block">
+        <div style="display:flex;flex-direction:column;gap:14px">
+          <div class="row-between" style="max-width:260px">
+            <span>Show recurring only</span>
+            <button class="toggle" onclick="this.classList.toggle('on')"></button>
+          </div>
+          <div class="row-between" style="max-width:260px">
+            <span>Dark mode</span>
+            <button class="toggle on" onclick="this.classList.toggle('on')"></button>
+          </div>
+          <div class="row-between" style="max-width:260px">
+            <span>Email notifications</span>
+            <button class="toggle" onclick="this.classList.toggle('on')"></button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════════════════════
+         AVATARS
+    ═══════════════════════════════════════════════════════════ -->
+    <section class="ds-section" id="avatars">
+      <h2 class="ds-section-title">Avatars</h2>
+      <p class="ds-section-desc">22×22px circles — single and stacked.</p>
+      <div class="ds-row">
+        <div class="av solid">M</div>
+        <div class="av">JD</div>
+        <div class="av" style="background:var(--surface-2)">K</div>
+        <span class="muted-2" style="margin:0 8px">·</span>
+        <div class="av-stack">
+          <div class="av solid">M</div>
+          <div class="av">J</div>
+          <div class="av">K</div>
+          <div class="av" style="background:var(--surface-2);color:var(--muted)">+2</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════════════════════
+         MISC: LINKS, KBD, DIVIDERS
+    ═══════════════════════════════════════════════════════════ -->
+    <section class="ds-section" id="misc">
+      <h2 class="ds-section-title">Links, KBD &amp; Misc</h2>
+
+      <div class="ds-label">Link (.link)</div>
+      <div style="margin-bottom:16px">
+        View all <a class="link" href="#">transactions</a> or check your <a class="link" href="#">budget</a> overview.
+      </div>
+
+      <div class="ds-label">Keyboard hints (.kbd-key)</div>
+      <div class="ds-row" style="margin-bottom:16px">
+        <span class="kbd-key">⌘</span>
+        <span class="kbd-key">K</span>
+        <span class="kbd-key">N</span>
+        <span class="kbd-key">Esc</span>
+        <span class="kbd-key">↵</span>
+      </div>
+
+      <div class="ds-label">Divider</div>
+      <div style="padding:12px 0;margin-bottom:8px"><div class="divider"></div></div>
+
+      <div class="ds-label">Dot separator (.dot-sep)</div>
+      <div style="margin-bottom:16px">
+        <span class="muted">Income</span><span class="dot-sep">·</span><span class="muted">12 transactions</span><span class="dot-sep">·</span><span class="muted">May 2026</span>
+      </div>
+
+      <div class="ds-label">List rows (.list-row)</div>
+      <div class="surface surface-pad">
+        <div class="list-row">
+          <span class="cat-square">🛒</span>
+          <div class="col" style="flex:1">
+            <span>Supermarket</span>
+            <span class="muted" style="font-size:12px">Groceries</span>
+          </div>
+          <span class="amt neg">−84.20</span>
+        </div>
+        <div class="list-row">
+          <span class="cat-square">💼</span>
+          <div class="col" style="flex:1">
+            <span>Salary</span>
+            <span class="muted" style="font-size:12px">Income</span>
+          </div>
+          <span class="amt pos">+4,800.00</span>
+        </div>
+        <div class="list-row">
+          <span class="cat-square">☕</span>
+          <div class="col" style="flex:1">
+            <span>Coffee</span>
+            <span class="muted" style="font-size:12px">Dining</span>
+          </div>
+          <span class="amt neg">−4.50</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════════════════════
+         CALENDAR
+    ═══════════════════════════════════════════════════════════ -->
+    <section class="ds-section" id="calendar">
+      <h2 class="ds-section-title">Calendar</h2>
+      <p class="ds-section-desc">7-column grid. Today highlighted, selected state, transaction marks.</p>
+      <div class="cal">
+        <div class="cal-head">Mon</div>
+        <div class="cal-head">Tue</div>
+        <div class="cal-head">Wed</div>
+        <div class="cal-head">Thu</div>
+        <div class="cal-head">Fri</div>
+        <div class="cal-head">Sat</div>
+        <div class="cal-head">Sun</div>
+        <!-- Row 1 -->
+        <div class="cal-cell muted"><div class="cal-day">26</div></div>
+        <div class="cal-cell muted"><div class="cal-day">27</div></div>
+        <div class="cal-cell muted"><div class="cal-day">28</div></div>
+        <div class="cal-cell muted"><div class="cal-day">29</div></div>
+        <div class="cal-cell muted"><div class="cal-day">30</div></div>
+        <div class="cal-cell">
+          <div class="cal-day">1</div>
+          <div class="cal-marks"><div class="cal-mark neg"></div><div class="cal-mark neg"></div></div>
+          <div class="cal-amt">−1,200</div>
+        </div>
+        <div class="cal-cell">
+          <div class="cal-day">2</div>
+          <div class="cal-marks"><div class="cal-mark pos"></div></div>
+        </div>
+        <!-- Row 2 -->
+        <div class="cal-cell">
+          <div class="cal-day">3</div>
+          <div class="cal-marks"><div class="cal-mark neg"></div></div>
+          <div class="cal-amt">−45</div>
+        </div>
+        <div class="cal-cell selected">
+          <div class="cal-day">4</div>
+          <div class="cal-marks"><div class="cal-mark neg"></div><div class="cal-mark neg"></div><div class="cal-mark pos"></div></div>
+          <div class="cal-amt">+320</div>
+        </div>
+        <div class="cal-cell today">
+          <div class="cal-day">5</div>
+          <div class="cal-marks"><div class="cal-mark neg"></div></div>
+          <div class="cal-amt">−84</div>
+        </div>
+        <div class="cal-cell"><div class="cal-day">6</div></div>
+        <div class="cal-cell"><div class="cal-day">7</div></div>
+        <div class="cal-cell"><div class="cal-day">8</div></div>
+        <div class="cal-cell"><div class="cal-day">9</div></div>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════════════════════
+         MODALS
+    ═══════════════════════════════════════════════════════════ -->
+    <section class="ds-section" id="modals">
+      <h2 class="ds-section-title">Modals</h2>
+      <p class="ds-section-desc">Click to open live overlay. Includes standard (520px) and wide (680px) variants.</p>
+      <div class="ds-row">
+        <button class="btn btn-primary" onclick="document.getElementById('demo-modal').style.display='grid'">Open modal</button>
+        <button class="btn" onclick="document.getElementById('demo-modal-wide').style.display='grid'">Open wide modal</button>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════════════════════
+         COMMAND DIALOG
+    ═══════════════════════════════════════════════════════════ -->
+    <section class="ds-section" id="command">
+      <h2 class="ds-section-title">Command Dialog</h2>
+      <p class="ds-section-desc">Quick-entry sheet — overlays at 14vh from top. Click to open live demo.</p>
+      <div class="ds-row">
+        <button class="btn btn-primary" onclick="document.getElementById('demo-cmd').style.display='grid'">Open command dialog</button>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════════════════════
+         TOAST
+    ═══════════════════════════════════════════════════════════ -->
+    <section class="ds-section" id="toast">
+      <h2 class="ds-section-title">Toast</h2>
+      <p class="ds-section-desc">Pill-shaped, ink background. Click to animate an example.</p>
+      <div class="ds-row">
+        <button class="btn" onclick="showToast()">Show toast</button>
+      </div>
+      <div style="margin-top:16px">
+        <div class="toast-custom" style="display:inline-flex">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+          Transaction saved
+          <button style="color:rgba(255,255,255,0.55);font-size:11.5px;margin-left:4px">Undo</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════════════════════
+         EMPTY STATES
+    ═══════════════════════════════════════════════════════════ -->
+    <section class="ds-section" id="empty">
+      <h2 class="ds-section-title">Empty States</h2>
+      <p class="ds-section-desc">Centered placeholder when a list has no items.</p>
+      <div class="surface" style="overflow:hidden">
+        <div class="empty">
+          <div class="empty-glyph"></div>
+          <div style="font-weight:500;color:var(--ink-2);margin-bottom:4px">No transactions yet</div>
+          <div class="muted" style="font-size:12.5px;max-width:240px;margin:0 auto">Add your first transaction to get started tracking your finances.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════════════════════
+         SIDEBAR PREVIEW
+    ═══════════════════════════════════════════════════════════ -->
+    <section class="ds-section" id="sidebar-preview">
+      <h2 class="ds-section-title">Sidebar</h2>
+      <p class="ds-section-desc">232px fixed-width nav with brand mark, sections, items, badges, and footer.</p>
+      <div class="ds-sidebar-preview">
+        <div class="sidebar" style="width:200px;height:100%;border-right:1px solid var(--line)">
+          <div class="sb-brand">
+            <div class="sb-brand-mark">T</div>
+            <span class="sb-brand-name">Tally</span>
+          </div>
+          <div class="sb-section">
+            <div class="sb-section-head">Overview</div>
+            <a class="sb-item active" href="#">
+              <svg class="sb-item-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+              Dashboard
+            </a>
+            <a class="sb-item" href="#">
+              <svg class="sb-item-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+              Transactions
+              <span class="sb-item-count">14</span>
+            </a>
+            <a class="sb-item" href="#">
+              <svg class="sb-item-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+              Budgets
+              <span class="sb-item-badge">3</span>
+            </a>
+          </div>
+          <div class="sb-section">
+            <div class="sb-section-head">Money</div>
+            <a class="sb-item" href="#">
+              <svg class="sb-item-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+              Wallets
+            </a>
+            <a class="sb-item" href="#">
+              <svg class="sb-item-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+              Debts
+            </a>
+          </div>
+          <div class="sb-footer">
+            <div class="sb-avatar">M</div>
+            <span style="flex:1">maverick</span>
+            <span class="sb-item-kbd">⚙</span>
+          </div>
+        </div>
+        <div style="flex:1;background:var(--bg);padding:16px">
+          <div class="muted-2" style="font-size:11px;text-align:center;margin-top:48px">main content area</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════════════════════
+         TOPBAR & SEARCH
+    ═══════════════════════════════════════════════════════════ -->
+    <section class="ds-section" id="topbar-preview">
+      <h2 class="ds-section-title">Topbar &amp; Search</h2>
+      <p class="ds-section-desc">Sticky, frosted-glass bar with breadcrumb and search.</p>
+      <div class="ds-mini-topbar">
+        <div class="topbar" style="position:relative;backdrop-filter:none;background:rgba(250,250,249,0.85)">
+          <div class="topbar-left">
+            <span class="crumb">Tally</span>
+            <span class="crumb-sep">/</span>
+            <span class="crumb-now">Transactions</span>
+          </div>
+          <div class="topbar-right">
+            <div class="search">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              Search…
+              <span class="search-kbd">⌘K</span>
+            </div>
+            <button class="btn btn-primary">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              Add
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════════════════════
+         ANIMATIONS
+    ═══════════════════════════════════════════════════════════ -->
+    <section class="ds-section" id="animations">
+      <h2 class="ds-section-title">Animations</h2>
+      <p class="ds-section-desc">Four named keyframes. Click boxes to replay.</p>
+      <div class="ds-anim-row">
+        <div>
+          <div class="ds-token-val" style="margin-bottom:8px">fadeIn (140ms)</div>
+          <div class="ds-anim-box" id="anim-fade" onclick="replayAnim('anim-fade','fadeIn 140ms ease-out')"></div>
+        </div>
+        <div>
+          <div class="ds-token-val" style="margin-bottom:8px">pop (160ms)</div>
+          <div class="ds-anim-box" id="anim-pop" onclick="replayAnim('anim-pop','pop 160ms cubic-bezier(.2,.7,.3,1)')"></div>
+        </div>
+        <div>
+          <div class="ds-token-val" style="margin-bottom:8px">spin (1s loop)</div>
+          <div class="ds-anim-box" id="anim-spin" style="animation:spin 1s linear infinite;border-radius:50%"></div>
+        </div>
+        <div>
+          <div class="ds-token-val" style="margin-bottom:8px">pulse (2s loop)</div>
+          <div class="ds-anim-box" id="anim-pulse" style="animation:pulse 2s ease-in-out infinite"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════════════════════
+         LAYOUT UTILITIES
+    ═══════════════════════════════════════════════════════════ -->
+    <section class="ds-section" id="layout">
+      <h2 class="ds-section-title">Layout Utilities</h2>
+      <p class="ds-section-desc">Flex helpers — no need for one-off styles.</p>
+      <div class="ds-block" style="display:flex;flex-direction:column;gap:12px">
+        <div>
+          <div class="ds-token-val" style="margin-bottom:4px">.row (flex + center + gap 8px)</div>
+          <div class="row" style="background:var(--surface-2);padding:8px;border-radius:var(--r-md)">
+            <div style="width:32px;height:16px;background:var(--line-2);border-radius:2px"></div>
+            <div style="width:56px;height:16px;background:var(--line-2);border-radius:2px"></div>
+            <div style="width:40px;height:16px;background:var(--line-2);border-radius:2px"></div>
+          </div>
+        </div>
+        <div>
+          <div class="ds-token-val" style="margin-bottom:4px">.row-between (space-between)</div>
+          <div class="row-between" style="background:var(--surface-2);padding:8px;border-radius:var(--r-md)">
+            <div style="width:56px;height:16px;background:var(--line-2);border-radius:2px"></div>
+            <div style="width:40px;height:16px;background:var(--line-2);border-radius:2px"></div>
+          </div>
+        </div>
+        <div>
+          <div class="ds-token-val" style="margin-bottom:4px">.col (flex column)</div>
+          <div class="col" style="gap:6px;background:var(--surface-2);padding:8px;border-radius:var(--r-md);display:inline-flex">
+            <div style="width:72px;height:12px;background:var(--line-2);border-radius:2px"></div>
+            <div style="width:48px;height:12px;background:var(--line-2);border-radius:2px"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════
+     LIVE OVERLAYS
+═══════════════════════════════════════════════════════════ -->
+
+<!-- Standard modal -->
+<div class="modal-overlay" id="demo-modal" style="display:none" onclick="if(event.target===this)this.style.display='none'">
+  <div class="modal">
+    <div class="modal-head">
+      <span class="modal-title">Add transaction</span>
+      <button class="btn btn-icon btn-ghost modal-close" onclick="document.getElementById('demo-modal').style.display='none'">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+        <div class="field">
+          <label class="field-label">Description</label>
+          <input class="input" type="text" placeholder="Supermarket">
+        </div>
+        <div class="field">
+          <label class="field-label">Amount</label>
+          <input class="input" type="text" placeholder="0.00">
+        </div>
+        <div class="field">
+          <label class="field-label">Category</label>
+          <select class="select"><option>Groceries</option><option>Housing</option></select>
+        </div>
+        <div class="field">
+          <label class="field-label">Date</label>
+          <input class="input" type="date">
+        </div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" onclick="document.getElementById('demo-modal').style.display='none'">Cancel</button>
+      <button class="btn btn-primary">Save transaction</button>
+    </div>
+  </div>
+</div>
+
+<!-- Wide modal -->
+<div class="modal-overlay" id="demo-modal-wide" style="display:none" onclick="if(event.target===this)this.style.display='none'">
+  <div class="modal wide">
+    <div class="modal-head">
+      <span class="modal-title">Budget details</span>
+      <button class="btn btn-icon btn-ghost modal-close" onclick="document.getElementById('demo-modal-wide').style.display='none'">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <p class="muted" style="margin:0">Wide modal — 680px. Used for detail views with more content.</p>
+      <div style="margin-top:16px" class="stat-cluster">
+        <div class="stat"><div class="stat-label">Limit</div><div class="stat-value">500</div></div>
+        <div class="stat"><div class="stat-label">Spent</div><div class="stat-value amt neg">320</div></div>
+        <div class="stat"><div class="stat-label">Left</div><div class="stat-value">180</div></div>
+        <div class="stat"><div class="stat-label">Used</div><div class="stat-value">64%</div></div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" onclick="document.getElementById('demo-modal-wide').style.display='none'">Close</button>
+      <button class="btn btn-primary">Edit budget</button>
+    </div>
+  </div>
+</div>
+
+<!-- Command dialog -->
+<div class="cmd-overlay" id="demo-cmd" style="display:none" onclick="if(event.target===this)this.style.display='none'">
+  <div class="cmd">
+    <div class="cmd-type-row">
+      <button class="on">Expense</button>
+      <button>Income</button>
+      <button>Transfer</button>
+    </div>
+    <div class="cmd-amount">
+      <input class="amount-input" placeholder="0.00" autofocus>
+    </div>
+    <div class="cmd-row">
+      <div class="cmd-row-label">Category</div>
+      <div class="cmd-row-val">
+        <button class="chip on">Groceries</button>
+        <button class="chip">Housing</button>
+        <button class="chip">Transport</button>
+        <button class="chip">Dining</button>
+      </div>
+    </div>
+    <div class="cmd-row">
+      <div class="cmd-row-label">Wallet</div>
+      <div class="cmd-row-val">
+        <button class="chip on">Checking</button>
+        <button class="chip">Savings</button>
+      </div>
+    </div>
+    <div class="cmd-row">
+      <div class="cmd-row-label">Date</div>
+      <div class="cmd-row-val">
+        <span class="muted">Today, 31 May 2026</span>
+      </div>
+    </div>
+    <div class="cmd-foot">
+      <div class="hints">
+        <span><span class="kbd-key">↵</span> save</span>
+        <span><span class="kbd-key">Esc</span> cancel</span>
+      </div>
+      <button class="btn btn-primary" onclick="document.getElementById('demo-cmd').style.display='none'">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast container -->
+<div id="toast-container" style="position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:100;pointer-events:none"></div>
+
+<script>
+  /* Segmented control */
+  function setSeg(id, btn) {
+    document.querySelectorAll('#' + id + ' button').forEach(b => b.classList.remove('on'));
+    btn.classList.add('on');
+  }
+
+  /* Cmd type row toggle */
+  document.querySelectorAll('.cmd-type-row button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      btn.closest('.cmd-type-row').querySelectorAll('button').forEach(b => b.classList.remove('on'));
+      btn.classList.add('on');
+    });
+  });
+
+  /* Animation replay */
+  function replayAnim(id, anim) {
+    const el = document.getElementById(id);
+    el.style.animation = 'none';
+    el.offsetHeight; /* reflow */
+    el.style.animation = anim;
+  }
+
+  /* Toast */
+  function showToast() {
+    const c = document.getElementById('toast-container');
+    const t = document.createElement('div');
+    t.className = 'toast-custom';
+    t.style.pointerEvents = 'auto';
+    t.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg> Transaction saved <button style="color:rgba(255,255,255,0.55);font-size:11.5px;margin-left:4px">Undo</button>';
+    t.style.opacity = '0';
+    t.style.transform = 'translateY(8px)';
+    t.style.transition = 'opacity 140ms,transform 140ms';
+    c.appendChild(t);
+    requestAnimationFrame(() => { t.style.opacity = '1'; t.style.transform = 'translateY(0)'; });
+    setTimeout(() => {
+      t.style.opacity = '0'; t.style.transform = 'translateY(8px)';
+      setTimeout(() => t.remove(), 200);
+    }, 2800);
+  }
+
+  /* Nav active highlight on scroll */
+  const sections = document.querySelectorAll('.ds-section');
+  const navLinks = document.querySelectorAll('.ds-nav a');
+  const observer = new IntersectionObserver(entries => {
+    entries.forEach(e => {
+      if (e.isIntersecting) {
+        navLinks.forEach(a => a.classList.remove('active'));
+        const link = document.querySelector('.ds-nav a[href="#' + e.target.id + '"]');
+        if (link) link.classList.add('active');
+      }
+    });
+  }, { threshold: 0.2 });
+  sections.forEach(s => observer.observe(s));
+
+  /* Keyboard: Esc closes overlays */
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') {
+      ['demo-modal','demo-modal-wide','demo-cmd'].forEach(id => {
+        document.getElementById(id).style.display = 'none';
+      });
+    }
+  });
+</script>
+</body>
+</html>

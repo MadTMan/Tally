@@ -4,15 +4,7 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
 import { seedDefaultCategories } from '@/lib/db/seeds'
-
-const CURRENCIES = [
-  { value: 'BDT', label: 'BDT — Bangladeshi Taka' },
-  { value: 'USD', label: 'USD — US Dollar' },
-  { value: 'EUR', label: 'EUR — Euro' },
-  { value: 'GBP', label: 'GBP — British Pound' },
-  { value: 'INR', label: 'INR — Indian Rupee' },
-  { value: 'SGD', label: 'SGD — Singapore Dollar' },
-]
+import { SUPPORTED_CURRENCIES as CURRENCIES } from '@/lib/currencies'
 
 export default function SignupPage() {
   const router = useRouter()

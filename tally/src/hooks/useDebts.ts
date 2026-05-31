@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '@/lib/db'
 import { enqueue } from '@/lib/sync/queue'
+import { logAudit } from '@/lib/audit'
 import { nanoid } from 'nanoid'
 import type { DebtCounterparty, DebtEvent } from '@/types'
 
@@ -28,15 +29,17 @@ export function useDebtEvents(userId: string | null | undefined) {
   )
 }
 
-export function computeCounterpartyBalance(events: DebtEvent[]): number {
-  let bal = 0
+export function computeCounterpartyBalance(events: DebtEvent[]): Record<string, number> {
+  const balances: Record<string, number> = {}
   for (const e of events) {
-    if (e.type === 'lend') bal += e.amount
-    else if (e.type === 'repayment_received') bal -= e.amount
-    else if (e.type === 'borrow') bal -= e.amount
-    else if (e.type === 'repayment_made') bal += e.amount
+    const delta = e.type === 'lend' ? +e.amount
+      : e.type === 'repayment_received' ? -e.amount
+      : e.type === 'borrow' ? -e.amount
+      : e.type === 'repayment_made' ? +e.amount : 0
+    const cur = e.currency ?? 'BDT'
+    balances[cur] = (balances[cur] ?? 0) + delta
   }
-  return bal
+  return balances
 }
 
 export async function createDebtCounterparty(
@@ -72,7 +75,19 @@ export async function createDebtEvent(
   }
   await db.debt_events.add(record)
   await enqueue('debt_events', record.id, 'insert', record as unknown as Record<string, unknown>)
+  await logAudit({ userId: record.user_id, entity: 'debt_events', entityId: record.id, action: 'create', after: record as unknown as Record<string, unknown> })
   return record
+}
+
+export async function updateDebtEvent(id: string, changes: Partial<DebtEvent>) {
+  const now = new Date().toISOString()
+  const before = await db.debt_events.get(id)
+  await db.debt_events.update(id, { ...changes, updated_at: now })
+  const full = await db.debt_events.get(id)
+  if (full) {
+    await enqueue('debt_events', id, 'update', full as unknown as Record<string, unknown>)
+    await logAudit({ userId: full.user_id, entity: 'debt_events', entityId: id, action: 'update', before: before as unknown as Record<string, unknown>, after: full as unknown as Record<string, unknown> })
+  }
 }
 
 export async function softDeleteDebtEvent(id: string) {
@@ -80,4 +95,15 @@ export async function softDeleteDebtEvent(id: string) {
   await db.debt_events.update(id, { deleted_at: now, updated_at: now })
   const full = await db.debt_events.get(id)
   if (full) await enqueue('debt_events', id, 'update', full as unknown as Record<string, unknown>)
+}
+
+export async function deleteDebtEvent(id: string) {
+  const now = new Date().toISOString()
+  const before = await db.debt_events.get(id)
+  await db.debt_events.update(id, { deleted_at: now, updated_at: now })
+  const full = await db.debt_events.get(id)
+  if (full) {
+    await enqueue('debt_events', id, 'update', full as unknown as Record<string, unknown>)
+    await logAudit({ userId: full.user_id, entity: 'debt_events', entityId: id, action: 'delete', before: before as unknown as Record<string, unknown> })
+  }
 }

@@ -5,6 +5,7 @@ import { Topbar } from '@/components/layout/Topbar'
 import { OfflineBanner } from '@/components/layout/OfflineBanner'
 import { QuickAddFAB } from '@/components/transactions/QuickAddFAB'
 import { Toaster } from '@/components/ui/sonner'
+import { SearchShell } from '@/components/search/SearchShell'
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -20,6 +21,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       </div>
       <BottomNav />
       <Toaster position="bottom-center" />
+      <SearchShell />
     </SyncProvider>
   )
 }

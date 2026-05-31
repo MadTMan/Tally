@@ -1,7 +1,7 @@
 'use client'
 import { useState } from 'react'
 import { X } from 'lucide-react'
-import { createAccount, updateAccount } from '@/hooks/useAccounts'
+import { createAccount, updateAccount, deleteAccount } from '@/hooks/useAccounts'
 import { toast } from 'sonner'
 import type { Account, AccountClass, AccountType } from '@/types'
 
@@ -142,7 +142,17 @@ export function AccountForm({ userId, currency = 'BDT', account, onClose }: Prop
 
         {/* Footer */}
         <div className="cmd-foot">
-          <div />
+          <div>
+            {account && (
+              <button
+                type="button"
+                className="btn btn-ghost"
+                style={{ fontSize: 12.5, color: 'var(--neg)', borderColor: 'var(--neg)' }}
+                onClick={async () => { await deleteAccount(account.id); onClose() }}>
+                Delete account
+              </button>
+            )}
+          </div>
           <div style={{ display: 'flex', gap: 8 }}>
             <button type="button" onClick={onClose} className="btn btn-ghost" style={{ fontSize: 12.5 }}>
               Cancel
