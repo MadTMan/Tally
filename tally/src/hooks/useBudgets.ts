@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '@/lib/db'
 import { enqueue } from '@/lib/sync/queue'
+import { logAudit } from '@/lib/audit'
 import { nanoid } from 'nanoid'
 import { startOfMonth, endOfMonth } from 'date-fns'
 import type { Budget } from '@/types'
@@ -33,11 +34,13 @@ export function useBudgetsWithSpend(userId: string | null | undefined) {
       const periodStart = b.type === 'recurring' ? monthStart : b.start_date
       const periodEnd = b.type === 'recurring' ? monthEnd : (b.end_date ?? monthEnd)
       const spent = allTxns
-        .filter(t =>
-          t.date >= periodStart &&
-          t.date <= periodEnd &&
-          (b.category_ids.length === 0 || (t.category_id !== null && b.category_ids.includes(t.category_id)))
-        )
+        .filter(t => {
+          if (t.date < periodStart || t.date > periodEnd) return false
+          if (t.budget_id !== null && t.budget_id !== undefined) {
+            return t.budget_id === b.id
+          }
+          return b.category_ids.length === 0 || (t.category_id !== null && b.category_ids.includes(t.category_id))
+        })
         .reduce((s, t) => s + t.amount, 0)
       const effective = b.amount + b.rollover_balance
       return { budget: b, spent, effective }
@@ -60,19 +63,28 @@ export async function createBudget(
   }
   await db.budgets.add(record)
   await enqueue('budgets', record.id, 'insert', record as unknown as Record<string, unknown>)
+  await logAudit({ userId: record.user_id, entity: 'budgets', entityId: record.id, action: 'create', after: record as unknown as Record<string, unknown> })
   return record
 }
 
 export async function updateBudget(id: string, changes: Partial<Budget>) {
   const now = new Date().toISOString()
+  const before = await db.budgets.get(id)
   await db.budgets.update(id, { ...changes, updated_at: now })
   const full = await db.budgets.get(id)
-  if (full) await enqueue('budgets', id, 'update', full as unknown as Record<string, unknown>)
+  if (full) {
+    await enqueue('budgets', id, 'update', full as unknown as Record<string, unknown>)
+    await logAudit({ userId: full.user_id, entity: 'budgets', entityId: id, action: 'update', before: before as unknown as Record<string, unknown>, after: full as unknown as Record<string, unknown> })
+  }
 }
 
 export async function softDeleteBudget(id: string) {
   const now = new Date().toISOString()
+  const before = await db.budgets.get(id)
   await db.budgets.update(id, { deleted_at: now, updated_at: now })
   const full = await db.budgets.get(id)
-  if (full) await enqueue('budgets', id, 'update', full as unknown as Record<string, unknown>)
+  if (full) {
+    await enqueue('budgets', id, 'update', full as unknown as Record<string, unknown>)
+    await logAudit({ userId: full.user_id, entity: 'budgets', entityId: id, action: 'delete', before: before as unknown as Record<string, unknown> })
+  }
 }

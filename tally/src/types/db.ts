@@ -32,6 +32,8 @@ export interface Transaction extends SyncMeta {
   note: string | null
   date: string
   group_expense_id: string | null
+  budget_id: string | null
+  is_settlement: boolean | null
 }
 
 export type CategoryType = 'income' | 'expense'
@@ -54,8 +56,10 @@ export interface DebtEvent extends SyncMeta {
   counterparty_id: string
   type: DebtEventType
   amount: number
+  currency: string
   account_id: string
   due_date: string | null
+  note: string | null
   notification_enabled: boolean
   notification_fired_at: string | null
   linked_event_ids: string[] | null
@@ -141,4 +145,15 @@ export interface SyncQueueItem {
 export interface Watermark {
   table_name: string
   last_pulled_at: string
+}
+
+export interface AuditLog {
+  id: string
+  user_id: string
+  entity: string
+  entity_id: string
+  action: 'create' | 'update' | 'delete'
+  before_snapshot: Record<string, unknown> | null
+  after_snapshot: Record<string, unknown> | null
+  created_at: string
 }

@@ -3,6 +3,7 @@ import { useState, useEffect } from 'react'
 import { createTransaction, updateTransaction, softDeleteTransaction } from '@/hooks/useTransactions'
 import { evaluateMath } from '@/lib/math'
 import { useAccounts } from '@/hooks/useAccounts'
+import { useBudgets } from '@/hooks/useBudgets'
 import { CategoryPicker } from '@/components/categories/CategoryPicker'
 import { toast } from 'sonner'
 import { format } from 'date-fns'
@@ -36,6 +37,7 @@ export function TransactionForm({ userId, currency = 'BDT', transaction, onSucce
   const [type, setType] = useState<TransactionType>(transaction?.type ?? (defaults.type as TransactionType) ?? 'expense')
   const [amount, setAmount] = useState(transaction ? String(transaction.amount) : '')
   const [categoryId, setCategoryId] = useState<string | null>(transaction?.category_id ?? null)
+  const [budgetId, setBudgetId] = useState<string | null>(transaction?.budget_id ?? null)
   const [accountId, setAccountId] = useState<string | null>(transaction?.account_id ?? null)
   const [toAccountId, setToAccountId] = useState<string | null>(transaction?.to_account_id ?? null)
   const [note, setNote] = useState(transaction?.note ?? '')
@@ -45,6 +47,7 @@ export function TransactionForm({ userId, currency = 'BDT', transaction, onSucce
   const [deleting, setDeleting] = useState(false)
 
   const accounts = useAccounts(userId)
+  const budgets = useBudgets(userId)
   const wallets = accounts?.filter(a => a.account_class === 'wallet')
   const liabilities = accounts?.filter(a => a.account_class === 'liability')
 
@@ -78,6 +81,8 @@ export function TransactionForm({ userId, currency = 'BDT', transaction, onSucce
       account_id: accountId,
       to_account_id: type === 'transfer' ? toAccountId : null,
       category_id: type !== 'transfer' ? categoryId : null,
+      budget_id: type === 'expense' ? budgetId : null,
+      is_settlement: null,
       note: note.trim() || null,
       date,
     }
@@ -93,7 +98,7 @@ export function TransactionForm({ userId, currency = 'BDT', transaction, onSucce
           onClick: () => updateTransaction(transaction.id, {
             type: prev.type, amount: prev.amount, account_id: prev.account_id,
             to_account_id: prev.to_account_id, category_id: prev.category_id,
-            note: prev.note, date: prev.date,
+            budget_id: prev.budget_id, note: prev.note, date: prev.date,
           }),
         },
       })
@@ -105,7 +110,7 @@ export function TransactionForm({ userId, currency = 'BDT', transaction, onSucce
       if (type === 'transfer' && feeAmt > 0) {
         await createTransaction({
           type: 'expense', amount: feeAmt, account_id: accountId,
-          to_account_id: null, category_id: null,
+          to_account_id: null, category_id: null, budget_id: null, is_settlement: null,
           note: 'Transfer fee', date, group_expense_id: null, user_id: userId,
         })
       }
@@ -172,6 +177,30 @@ export function TransactionForm({ userId, currency = 'BDT', transaction, onSucce
           <span className="cmd-row-label">Category</span>
           <div className="cmd-row-val">
             <CategoryPicker userId={userId} value={categoryId} onChange={setCategoryId} type={type === 'expense' || type === 'income' ? type : undefined} />
+          </div>
+        </div>
+      )}
+
+      {/* Budget (expenses only) */}
+      {type === 'expense' && budgets && budgets.length > 0 && (
+        <div className="cmd-row">
+          <span className="cmd-row-label">Budget</span>
+          <div className="cmd-row-val">
+            <button
+              type="button"
+              className={`chip${!budgetId ? ' on' : ''}`}
+              onClick={() => setBudgetId(null)}>
+              None
+            </button>
+            {budgets.map(b => (
+              <button
+                key={b.id}
+                type="button"
+                className={`chip${budgetId === b.id ? ' on' : ''}`}
+                onClick={() => setBudgetId(b.id)}>
+                {b.name}
+              </button>
+            ))}
           </div>
         </div>
       )}

@@ -1,11 +1,13 @@
 'use client'
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
+import { X } from 'lucide-react'
 import { useUser } from '@/hooks/useUser'
 import { createClient } from '@/lib/supabase/client'
 import { db } from '@/lib/db'
 import { format } from 'date-fns'
 import { toast } from 'sonner'
+import { SUPPORTED_CURRENCIES } from '@/lib/currencies'
 
 type Tab = 'profile' | 'currency' | 'notifications' | 'sync' | 'privacy' | 'export' | 'appearance' | 'shortcuts'
 
@@ -81,6 +83,26 @@ export default function SettingsPage() {
   const [deleteConfirm, setDeleteConfirm] = useState(false)
   const [exporting, setExporting] = useState(false)
   const [deleting, setDeleting] = useState(false)
+
+  // Available currencies for debt events
+  const [activeCurrencies, setActiveCurrencies] = useState<string[]>([])
+  const [savingCurrencies, setSavingCurrencies] = useState(false)
+
+  useEffect(() => {
+    if (user) {
+      const saved = user.user_metadata?.available_currencies as string[] | undefined
+      setActiveCurrencies(saved ?? [(user.user_metadata?.currency as string) ?? 'BDT'])
+    }
+  }, [user?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function updateActiveCurrencies(newList: string[]) {
+    setSavingCurrencies(true)
+    const supabase = createClient()
+    await supabase.auth.updateUser({ data: { available_currencies: newList } })
+    setActiveCurrencies(newList)
+    setSavingCurrencies(false)
+    toast('Currencies updated')
+  }
 
   async function handleExport() {
     if (!user) return
@@ -162,21 +184,56 @@ export default function SettingsPage() {
           </div>
         )
 
-      case 'currency':
+      case 'currency': {
+        const addable = SUPPORTED_CURRENCIES.filter(c => !activeCurrencies.includes(c.value))
         return (
           <div>
-            <SettingsHead title="Currency" subtitle="Display currency for amounts" />
+            <SettingsHead title="Currency" subtitle="Manage currencies used for debt tracking" />
             <div className="surface surface-pad">
-              <div className="list-row" style={{ borderBottom: 0 }}>
-                <span style={{ color: 'var(--muted)', fontSize: 13, width: 120 }}>Currency</span>
+              <div className="list-row">
+                <span style={{ color: 'var(--muted)', fontSize: 13, width: 120 }}>Default</span>
                 <span className="tag">{currency}</span>
+              </div>
+              <div className="list-row" style={{ borderBottom: 0, alignItems: 'flex-start', gap: 12 }}>
+                <span style={{ color: 'var(--muted)', fontSize: 13, width: 120, paddingTop: 4 }}>Active</span>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', flex: 1, alignItems: 'center' }}>
+                  {activeCurrencies.map(c => (
+                    <div key={c} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '4px 10px', border: '1px solid var(--line-2)', borderRadius: 6, fontSize: 12.5 }}>
+                      {c}
+                      {c !== currency && (
+                        <button
+                          onClick={() => updateActiveCurrencies(activeCurrencies.filter(x => x !== c))}
+                          disabled={savingCurrencies}
+                          style={{ color: 'var(--muted)', display: 'flex', lineHeight: 1, padding: 0 }}>
+                          <X size={11} />
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                  {addable.length > 0 && (
+                    <select
+                      className="select-field"
+                      style={{ fontSize: 12.5, padding: '4px 8px', height: 'auto' }}
+                      value=""
+                      disabled={savingCurrencies}
+                      onChange={e => {
+                        if (e.target.value) updateActiveCurrencies([...activeCurrencies, e.target.value])
+                      }}>
+                      <option value="">+ Add currency…</option>
+                      {addable.map(c => (
+                        <option key={c.value} value={c.value}>{c.label}</option>
+                      ))}
+                    </select>
+                  )}
+                </div>
               </div>
             </div>
             <p style={{ fontSize: 12, color: 'var(--muted)', marginTop: 10 }}>
-              Currency is set during onboarding. Contact support to change it.
+              Active currencies appear in the currency dropdown when logging a debt event.
             </p>
           </div>
         )
+      }
 
       case 'notifications':
         return (

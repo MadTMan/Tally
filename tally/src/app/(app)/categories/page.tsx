@@ -1,6 +1,6 @@
 'use client'
 import { useState } from 'react'
-import { Search, X as XIcon } from 'lucide-react'
+import { Search, X as XIcon, Pencil, Trash2 } from 'lucide-react'
 import { useUser } from '@/hooks/useUser'
 import { useCategories, softDeleteCategory } from '@/hooks/useCategories'
 import { CategoryForm } from '@/components/categories/CategoryForm'
@@ -122,9 +122,9 @@ export default function CategoriesPage() {
                             : <span style={{ color: 'var(--muted-2)', fontSize: 12 }}>—</span>}
                         </td>
                         <td>
-                          <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end' }}>
-                            <button onClick={() => openEditCat(cat)} className="btn btn-ghost btn-icon" style={{ fontSize: 11 }}>Edit</button>
-                            <button onClick={() => softDeleteCategory(cat.id)} className="btn btn-ghost btn-icon" style={{ fontSize: 11, color: 'var(--neg)' }}>Del</button>
+                          <div style={{ display: 'flex', gap: 4, justifyContent: 'flex-end' }}>
+                            <button onClick={() => openEditCat(cat)} className="btn btn-ghost btn-icon" title="Edit" aria-label="Edit"><Pencil size={13} /></button>
+                            <button onClick={() => softDeleteCategory(cat.id)} className="btn btn-ghost btn-icon" title="Delete" aria-label="Delete" style={{ color: 'var(--neg)' }}><Trash2 size={13} /></button>
                           </div>
                         </td>
                       </tr>
@@ -162,9 +162,9 @@ export default function CategoriesPage() {
                             : <span style={{ color: 'var(--muted-2)', fontSize: 12 }}>—</span>}
                         </td>
                         <td>
-                          <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end' }}>
-                            <button onClick={() => openEditCat(cat)} className="btn btn-ghost btn-icon" style={{ fontSize: 11 }}>Edit</button>
-                            <button onClick={() => softDeleteCategory(cat.id)} className="btn btn-ghost btn-icon" style={{ fontSize: 11, color: 'var(--neg)' }}>Del</button>
+                          <div style={{ display: 'flex', gap: 4, justifyContent: 'flex-end' }}>
+                            <button onClick={() => openEditCat(cat)} className="btn btn-ghost btn-icon" title="Edit" aria-label="Edit"><Pencil size={13} /></button>
+                            <button onClick={() => softDeleteCategory(cat.id)} className="btn btn-ghost btn-icon" title="Delete" aria-label="Delete" style={{ color: 'var(--neg)' }}><Trash2 size={13} /></button>
                           </div>
                         </td>
                       </tr>

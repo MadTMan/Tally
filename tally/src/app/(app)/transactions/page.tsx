@@ -1,6 +1,6 @@
 'use client'
 import { useState } from 'react'
-import { X } from 'lucide-react'
+import { X, Pencil, Trash2 } from 'lucide-react'
 import { useUser } from '@/hooks/useUser'
 import { useTransactions, softDeleteTransaction } from '@/hooks/useTransactions'
 import { useAccounts } from '@/hooks/useAccounts'
@@ -139,19 +139,24 @@ export default function TransactionsPage() {
                     <td className={`tbl-amount amt ${isNeg ? 'neg' : isPos ? 'pos' : 'zero'}`}>
                       {isNeg ? '−' : isPos ? '+' : ''}{Math.abs(tx.amount).toLocaleString()}
                     </td>
-                    <td style={{ display: 'flex', gap: 4, justifyContent: 'flex-end' }}>
-                      <button
-                        className="btn btn-ghost btn-icon"
-                        style={{ fontSize: 11 }}
-                        onClick={e => { e.stopPropagation(); setEditingTx(tx) }}>
-                        Edit
-                      </button>
-                      <button
-                        className="btn btn-ghost btn-icon"
-                        style={{ fontSize: 11, color: 'var(--neg)' }}
-                        onClick={e => { e.stopPropagation(); setConfirmDelete(tx.id) }}>
-                        Del
-                      </button>
+                    <td style={{ whiteSpace: 'nowrap', width: 1 }}>
+                      <div style={{ display: 'flex', gap: 4, justifyContent: 'flex-end' }}>
+                        <button
+                          className="btn btn-ghost btn-icon"
+                          title="Edit"
+                          aria-label="Edit"
+                          onClick={e => { e.stopPropagation(); setEditingTx(tx) }}>
+                          <Pencil size={13} />
+                        </button>
+                        <button
+                          className="btn btn-ghost btn-icon"
+                          title="Delete"
+                          aria-label="Delete"
+                          style={{ color: 'var(--neg)' }}
+                          onClick={e => { e.stopPropagation(); setConfirmDelete(tx.id) }}>
+                          <Trash2 size={13} />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 )

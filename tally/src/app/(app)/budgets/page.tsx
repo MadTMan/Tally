@@ -1,6 +1,6 @@
 'use client'
 import { useState, type Dispatch, type SetStateAction } from 'react'
-import { X } from 'lucide-react'
+import { X, Pencil, Trash2 } from 'lucide-react'
 import { useUser } from '@/hooks/useUser'
 import { useBudgetsWithSpend, createBudget, softDeleteBudget, updateBudget } from '@/hooks/useBudgets'
 import { useCategories } from '@/hooks/useCategories'
@@ -178,18 +178,21 @@ export default function BudgetsPage() {
                     </div>
                   </div>
 
-                  <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end' }}>
+                  <div style={{ display: 'flex', gap: 4, justifyContent: 'flex-end' }}>
                     <button
                       className="btn btn-ghost btn-icon"
-                      style={{ fontSize: 11 }}
+                      title="Edit"
+                      aria-label="Edit"
                       onClick={() => openEdit({ budget, spent, effective })}>
-                      Edit
+                      <Pencil size={13} />
                     </button>
                     <button
-                      className="btn btn-ghost"
-                      style={{ alignSelf: 'flex-end', fontSize: 11, color: 'var(--neg)', padding: '3px 6px' }}
+                      className="btn btn-ghost btn-icon"
+                      title="Delete"
+                      aria-label="Delete"
+                      style={{ color: 'var(--neg)' }}
                       onClick={() => softDeleteBudget(budget.id)}>
-                      Remove
+                      <Trash2 size={13} />
                     </button>
                   </div>
                 </div>
@@ -241,16 +244,18 @@ export default function BudgetsPage() {
                   <div style={{ display: 'flex', gap: 4 }}>
                     <button
                       className="btn btn-ghost btn-icon"
-                      style={{ fontSize: 11 }}
+                      title="Edit"
+                      aria-label="Edit"
                       onClick={() => openEdit({ budget, spent, effective })}>
-                      Edit
+                      <Pencil size={13} />
                     </button>
                     <button
                       className="btn btn-ghost btn-icon"
-                      style={{ color: 'var(--neg)', fontSize: 11 }}
-                      onClick={() => softDeleteBudget(budget.id)}
-                      title="Remove budget">
-                      ×
+                      title="Delete"
+                      aria-label="Delete"
+                      style={{ color: 'var(--neg)' }}
+                      onClick={() => softDeleteBudget(budget.id)}>
+                      <Trash2 size={13} />
                     </button>
                   </div>
                 </div>
