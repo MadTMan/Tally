@@ -12,7 +12,10 @@ export function QuickAddFAB() {
     function onKey(e: KeyboardEvent) {
       const tag = (e.target as HTMLElement).tagName
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
-      if (e.key === 'n' || e.key === 'N') setOpen(true)
+      if ((e.key === 'n' || e.key === 'N') && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        e.preventDefault() // prevent 'n' from being typed into the auto-focused amount input
+        setOpen(true)
+      }
       if (e.key === 'Escape') setOpen(false)
     }
     function onOpenEvent() { setOpen(true) }

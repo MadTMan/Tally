@@ -93,7 +93,7 @@ export function Sidebar() {
         <button className="sb-item" onClick={openNew} style={{ color: 'var(--ink)' }}>
           <span className="sb-item-icon"><Icon name="plus" size={14} /></span>
           <span style={{ fontWeight: 500 }}>New transaction</span>
-          <span className="sb-item-kbd">{shortcutOs === 'mac' ? '⌘N' : 'Ctrl+N'}</span>
+          <span className="sb-item-kbd">N</span>
         </button>
         <button className="sb-item" style={{ color: 'var(--ink-2)', width: '100%', textAlign: 'left' }}
           onClick={() => window.dispatchEvent(new CustomEvent('tally:open-search'))}>

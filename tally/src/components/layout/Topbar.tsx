@@ -80,7 +80,7 @@ export function Topbar() {
           <button className="btn btn-primary" onClick={openNew} style={{ gap: 5 }}>
             <PlusIcon />
             New
-            <span className="kbd">{shortcutOs === 'mac' ? '⌘N' : 'Ctrl+N'}</span>
+            <span className="kbd">N</span>
           </button>
         </div>
       </div>

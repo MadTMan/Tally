@@ -26,15 +26,13 @@ const TABS: { slug: Tab; label: string }[] = [
 ]
 
 const MAC_SHORTCUTS = [
-  { key: '⌘N',  action: 'New transaction' },
+  { key: 'N',   action: 'New transaction' },
   { key: '⌘K',  action: 'Global search' },
-  { key: 'N',   action: 'New transaction (from transactions page)' },
   { key: 'Esc', action: 'Close modal' },
 ]
 const WIN_SHORTCUTS = [
-  { key: 'Ctrl+N',  action: 'New transaction' },
+  { key: 'N',       action: 'New transaction' },
   { key: 'Ctrl+K',  action: 'Global search' },
-  { key: 'N',       action: 'New transaction (from transactions page)' },
   { key: 'Esc',     action: 'Close modal' },
 ]
 
