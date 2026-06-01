@@ -31,6 +31,7 @@ export interface Transaction extends SyncMeta {
   category_id: string | null
   note: string | null
   date: string
+  time?: string | null
   group_expense_id: string | null
   budget_id: string | null
   is_settlement: boolean | null

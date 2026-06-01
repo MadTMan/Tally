@@ -7,6 +7,8 @@ import { useAccounts } from '@/hooks/useAccounts'
 import { useCategories } from '@/hooks/useCategories'
 import { TransactionForm } from '@/components/transactions/TransactionForm'
 import { format, parseISO } from 'date-fns'
+import { useTimeFormat } from '@/hooks/useTimeFormat'
+import { formatTime } from '@/lib/time'
 import type { Transaction } from '@/types'
 
 type Filter = 'all' | 'expense' | 'income' | 'transfer'
@@ -25,6 +27,7 @@ export default function TransactionsPage() {
   const categories = useCategories(user?.id)
   const currency = (user?.user_metadata?.currency as string) ?? 'BDT'
 
+  const { timeFormat } = useTimeFormat()
   const [filter, setFilter] = useState<Filter>('all')
   const [editingTx, setEditingTx] = useState<Transaction | null>(null)
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null)
@@ -116,6 +119,7 @@ export default function TransactionsPage() {
                     style={{ cursor: 'pointer' }}>
                     <td style={{ color: 'var(--muted)', whiteSpace: 'nowrap', fontSize: 12.5 }}>
                       {format(parseISO(tx.date), 'MMM d, yyyy')}
+                      {tx.time && <span style={{ color: 'var(--muted-2)', marginLeft: 4 }}>{formatTime(tx.time, timeFormat)}</span>}
                     </td>
                     <td>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>

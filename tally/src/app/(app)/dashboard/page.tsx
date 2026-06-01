@@ -10,6 +10,8 @@ import { useCategories } from '@/hooks/useCategories'
 import { useBudgetsWithSpend } from '@/hooks/useBudgets'
 import { TransactionForm } from '@/components/transactions/TransactionForm'
 import { format, isToday, isYesterday, parseISO, subMonths, startOfMonth, endOfMonth, eachDayOfInterval, getDay } from 'date-fns'
+import { useTimeFormat } from '@/hooks/useTimeFormat'
+import { formatTime } from '@/lib/time'
 import type { Transaction, Category } from '@/types'
 
 const DISTINCT_COLORS = [
@@ -38,6 +40,7 @@ export default function DashboardPage() {
   const budgetsData = useBudgetsWithSpend(user?.id)
   const netWorthHistory = useNetWorthHistory(user?.id)
   const currency = (user?.user_metadata?.currency as string) ?? 'BDT'
+  const { timeFormat } = useTimeFormat()
   const [editingTx, setEditingTx] = useState<Transaction | null>(null)
   const [showSubcats, setShowSubcats] = useState(false)
   const [hoveredCatId, setHoveredCatId] = useState<string | null>(null)
@@ -294,9 +297,10 @@ export default function DashboardPage() {
                             <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontWeight: 500, fontSize: 13 }}>
                               {tx.note ?? (cat ? cat.name : tx.type)}
                             </div>
-                            {cat && (
+                            {(cat || tx.time) && (
                               <div className="muted" style={{ fontSize: 11.5 }}>
-                                {cat.icon} {cat.name}
+                                {cat && <span>{cat.icon} {cat.name}</span>}
+                                {tx.time && <span style={{ marginLeft: cat ? 6 : 0 }}>{formatTime(tx.time, timeFormat)}</span>}
                               </div>
                             )}
                           </div>

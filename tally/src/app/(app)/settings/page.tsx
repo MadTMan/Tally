@@ -5,6 +5,7 @@ import { useTheme } from 'next-themes'
 import { X } from 'lucide-react'
 import { useUser } from '@/hooks/useUser'
 import { useAppStore } from '@/lib/store'
+import { useTimeFormat } from '@/hooks/useTimeFormat'
 import { createClient } from '@/lib/supabase/client'
 import { db } from '@/lib/db'
 import { seedDefaultCategories } from '@/lib/db/seeds'
@@ -124,6 +125,8 @@ export default function SettingsPage() {
   // Shortcuts OS toggle — global via Zustand (initialized from localStorage by useShortcutOs in Topbar/Sidebar)
   const shortcutOs = useAppStore(s => s.shortcutOs)
   const setShortcutOsInStore = useAppStore(s => s.setShortcutOs)
+
+  const { timeFormat, setTimeFormat } = useTimeFormat()
 
   // Available currencies
   const [activeCurrencies, setActiveCurrencies] = useState<string[]>([])
@@ -546,6 +549,24 @@ export default function SettingsPage() {
                     onClick={() => setTheme('dark')}
                     className={themeMounted && theme === 'dark' ? 'on' : ''}>
                     Dark
+                  </button>
+                </div>
+              </div>
+              <div className="list-row">
+                <div style={{ flex: 1 }}>
+                  <p style={{ fontSize: 13, fontWeight: 500 }}>Time Format</p>
+                  <p style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>How times are displayed across the app</p>
+                </div>
+                <div className="seg">
+                  <button
+                    onClick={() => setTimeFormat('12h')}
+                    className={timeFormat === '12h' ? 'on' : ''}>
+                    12-hour
+                  </button>
+                  <button
+                    onClick={() => setTimeFormat('24h')}
+                    className={timeFormat === '24h' ? 'on' : ''}>
+                    24-hour
                   </button>
                 </div>
               </div>

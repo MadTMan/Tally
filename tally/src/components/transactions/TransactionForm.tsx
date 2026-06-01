@@ -42,6 +42,7 @@ export function TransactionForm({ userId, currency = 'BDT', transaction, onSucce
   const [toAccountId, setToAccountId] = useState<string | null>(transaction?.to_account_id ?? null)
   const [note, setNote] = useState(transaction?.note ?? '')
   const [date, setDate] = useState(transaction?.date ?? format(new Date(), 'yyyy-MM-dd'))
+  const [time, setTime] = useState(transaction?.time ?? format(new Date(), 'HH:mm'))
   const [fee, setFee] = useState('')
   const [saving, setSaving] = useState(false)
   const [deleting, setDeleting] = useState(false)
@@ -85,6 +86,7 @@ export function TransactionForm({ userId, currency = 'BDT', transaction, onSucce
       is_settlement: null,
       note: note.trim() || null,
       date,
+      time: time || null,
     }
 
     if (isEdit) {
@@ -98,7 +100,7 @@ export function TransactionForm({ userId, currency = 'BDT', transaction, onSucce
           onClick: () => updateTransaction(transaction.id, {
             type: prev.type, amount: prev.amount, account_id: prev.account_id,
             to_account_id: prev.to_account_id, category_id: prev.category_id,
-            budget_id: prev.budget_id, note: prev.note, date: prev.date,
+            budget_id: prev.budget_id, note: prev.note, date: prev.date, time: prev.time,
           }),
         },
       })
@@ -161,7 +163,7 @@ export function TransactionForm({ userId, currency = 'BDT', transaction, onSucce
           <input
             type="text"
             value={amount}
-            onChange={e => setAmount(e.target.value)}
+            onChange={e => setAmount(e.target.value.replace(/[^0-9+\-*/.]/g, ''))}
             placeholder="0"
             className="amount-input"
             autoFocus
@@ -284,6 +286,20 @@ export function TransactionForm({ userId, currency = 'BDT', transaction, onSucce
             type="date"
             value={date}
             onChange={e => setDate(e.target.value)}
+            className="input"
+            style={{ width: 'auto' }}
+          />
+        </div>
+      </div>
+
+      {/* Time */}
+      <div className="cmd-row">
+        <span className="cmd-row-label">Time</span>
+        <div className="cmd-row-val">
+          <input
+            type="time"
+            value={time}
+            onChange={e => setTime(e.target.value)}
             className="input"
             style={{ width: 'auto' }}
           />
