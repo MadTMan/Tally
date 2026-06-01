@@ -1,5 +1,5 @@
 'use client'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, Suspense } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { X, Pencil, Trash2 } from 'lucide-react'
 import { useUser } from '@/hooks/useUser'
@@ -21,7 +21,7 @@ const EVENT_LABELS: Record<string, string> = {
   adjustment: 'Adjustment',
 }
 
-export default function DebtsPage() {
+function DebtsContent() {
   const { user } = useUser()
   const counterparties = useDebtCounterparties(user?.id)
   const allEvents = useDebtEvents(user?.id)
@@ -770,5 +770,13 @@ export default function DebtsPage() {
         </div>
       )}
     </div>
+  )
+}
+
+export default function DebtsPage() {
+  return (
+    <Suspense>
+      <DebtsContent />
+    </Suspense>
   )
 }

@@ -1,6 +1,7 @@
 'use client'
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
+import { useTheme } from 'next-themes'
 import { X } from 'lucide-react'
 import { useUser } from '@/hooks/useUser'
 import { createClient } from '@/lib/supabase/client'
@@ -22,12 +23,23 @@ const TABS: { slug: Tab; label: string }[] = [
   { slug: 'shortcuts',     label: 'Shortcuts' },
 ]
 
-const SHORTCUTS = [
-  { key: '⌘N / Ctrl+N', action: 'New transaction' },
-  { key: '⌘K / Ctrl+K', action: 'Global search' },
-  { key: 'N',            action: 'New transaction (from transactions page)' },
-  { key: 'Esc',          action: 'Close modal' },
+const MAC_SHORTCUTS = [
+  { key: '⌘N',  action: 'New transaction' },
+  { key: '⌘K',  action: 'Global search' },
+  { key: 'N',   action: 'New transaction (from transactions page)' },
+  { key: 'Esc', action: 'Close modal' },
 ]
+const WIN_SHORTCUTS = [
+  { key: 'Ctrl+N',  action: 'New transaction' },
+  { key: 'Ctrl+K',  action: 'Global search' },
+  { key: 'N',       action: 'New transaction (from transactions page)' },
+  { key: 'Esc',     action: 'Close modal' },
+]
+
+const SYNCABLE_TABLES = [
+  'accounts', 'transactions', 'categories', 'debt_counterparties',
+  'debt_events', 'groups', 'group_memberships', 'group_expenses', 'group_expense_splits', 'budgets',
+] as const
 
 function SettingsHead({ title, subtitle }: { title: string; subtitle?: string }) {
   return (
@@ -77,21 +89,56 @@ function SettingsToggle({
 export default function SettingsPage() {
   const router = useRouter()
   const { user } = useUser()
+  const { theme, setTheme } = useTheme()
   const currency = (user?.user_metadata?.currency as string) ?? 'BDT'
 
   const [activeTab, setActiveTab] = useState<Tab>('profile')
+  const [themeMounted, setThemeMounted] = useState(false)
   const [deleteConfirm, setDeleteConfirm] = useState(false)
   const [exporting, setExporting] = useState(false)
   const [deleting, setDeleting] = useState(false)
 
-  // Available currencies for debt events
+  // Display name
+  const [displayName, setDisplayName] = useState('')
+  const [editingName, setEditingName] = useState(false)
+  const [savingName, setSavingName] = useState(false)
+
+  // Password change modal
+  const [showPasswordModal, setShowPasswordModal] = useState(false)
+  const [currentPwd, setCurrentPwd] = useState('')
+  const [newPwd, setNewPwd] = useState('')
+  const [confirmPwd, setConfirmPwd] = useState('')
+  const [pwdError, setPwdError] = useState('')
+  const [savingPwd, setSavingPwd] = useState(false)
+
+  // Sign-out confirmation
+  const [showSignOutConfirm, setShowSignOutConfirm] = useState(false)
+
+  // Reset data flow
+  const [showResetConfirm, setShowResetConfirm] = useState(false)
+  const [showResetPassword, setShowResetPassword] = useState(false)
+  const [resetPwd, setResetPwd] = useState('')
+  const [resetPwdError, setResetPwdError] = useState('')
+  const [resetting, setResetting] = useState(false)
+
+  // Shortcuts OS toggle
+  const [shortcutOs, setShortcutOs] = useState<'mac' | 'windows'>('mac')
+
+  // Available currencies
   const [activeCurrencies, setActiveCurrencies] = useState<string[]>([])
   const [savingCurrencies, setSavingCurrencies] = useState(false)
+
+  useEffect(() => {
+    setThemeMounted(true)
+    const savedOs = (typeof window !== 'undefined' && localStorage.getItem('tally_shortcut_os')) as 'mac' | 'windows' | null
+    if (savedOs) setShortcutOs(savedOs)
+  }, [])
 
   useEffect(() => {
     if (user) {
       const saved = user.user_metadata?.available_currencies as string[] | undefined
       setActiveCurrencies(saved ?? [(user.user_metadata?.currency as string) ?? 'BDT'])
+      setDisplayName((user.user_metadata?.display_name as string) ?? '')
     }
   }, [user?.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -102,6 +149,33 @@ export default function SettingsPage() {
     setActiveCurrencies(newList)
     setSavingCurrencies(false)
     toast('Currencies updated')
+  }
+
+  async function handleSaveDisplayName() {
+    if (!user) return
+    setSavingName(true)
+    const supabase = createClient()
+    await supabase.auth.updateUser({ data: { display_name: displayName.trim() } })
+    setSavingName(false)
+    setEditingName(false)
+    toast('Display name updated')
+  }
+
+  async function handleChangePassword() {
+    if (!user) return
+    if (newPwd !== confirmPwd) { setPwdError('New passwords do not match'); return }
+    if (newPwd.length < 6) { setPwdError('Password must be at least 6 characters'); return }
+    setSavingPwd(true)
+    setPwdError('')
+    const supabase = createClient()
+    const { error: verifyError } = await supabase.auth.signInWithPassword({ email: user.email!, password: currentPwd })
+    if (verifyError) { setPwdError('Current password is incorrect'); setSavingPwd(false); return }
+    const { error } = await supabase.auth.updateUser({ password: newPwd })
+    setSavingPwd(false)
+    if (error) { setPwdError(error.message); return }
+    setShowPasswordModal(false)
+    setCurrentPwd(''); setNewPwd(''); setConfirmPwd(''); setPwdError('')
+    toast('Password updated')
   }
 
   async function handleExport() {
@@ -154,11 +228,48 @@ export default function SettingsPage() {
     router.push('/login')
   }
 
+  async function handleResetData() {
+    if (!user) return
+    setResetting(true)
+    setResetPwdError('')
+    const supabase = createClient()
+    const { error: verifyError } = await supabase.auth.signInWithPassword({ email: user.email!, password: resetPwd })
+    if (verifyError) { setResetPwdError('Incorrect password'); setResetting(false); return }
+    // Hard delete all user data from server (RLS allows owner deletes)
+    await Promise.all(
+      SYNCABLE_TABLES.map(t => supabase.from(t).delete().eq('user_id', user.id))
+    )
+    // Clear local storage
+    await Promise.all([
+      db.accounts.where('user_id').equals(user.id).delete(),
+      db.transactions.where('user_id').equals(user.id).delete(),
+      db.categories.where('user_id').equals(user.id).delete(),
+      db.budgets.where('user_id').equals(user.id).delete(),
+      db.debt_counterparties.where('user_id').equals(user.id).delete(),
+      db.debt_events.where('user_id').equals(user.id).delete(),
+      db.groups.where('user_id').equals(user.id).delete(),
+      db.group_memberships.where('user_id').equals(user.id).delete(),
+      db.group_expenses.where('user_id').equals(user.id).delete(),
+      db.group_expense_splits.where('user_id').equals(user.id).delete(),
+      db.sync_queue.clear(),
+      db.watermarks.clear(),
+    ])
+    setResetting(false)
+    setShowResetPassword(false)
+    setResetPwd('')
+    toast('All data has been reset')
+  }
+
   async function handleLogout() {
     const supabase = createClient()
     await supabase.auth.signOut()
     router.push('/login')
     router.refresh()
+  }
+
+  function setShortcutOsAndSave(os: 'mac' | 'windows') {
+    setShortcutOs(os)
+    localStorage.setItem('tally_shortcut_os', os)
   }
 
   function renderTab() {
@@ -167,18 +278,89 @@ export default function SettingsPage() {
         return (
           <div>
             <SettingsHead title="Profile" subtitle="Your account information" />
-            <div className="surface surface-pad">
+
+            {/* Account info */}
+            <div className="surface surface-pad" style={{ marginBottom: 20 }}>
               <div className="list-row">
                 <span style={{ color: 'var(--muted)', fontSize: 13, width: 120 }}>Email</span>
                 <span style={{ fontSize: 13 }}>{user?.email}</span>
               </div>
               <div className="list-row">
                 <span style={{ color: 'var(--muted)', fontSize: 13, width: 120 }}>Display name</span>
-                <span style={{ fontSize: 13, color: 'var(--muted-2)' }}>Not set</span>
+                {editingName ? (
+                  <div style={{ display: 'flex', gap: 8, alignItems: 'center', flex: 1 }}>
+                    <input
+                      autoFocus
+                      value={displayName}
+                      onChange={e => setDisplayName(e.target.value)}
+                      onKeyDown={e => { if (e.key === 'Enter') handleSaveDisplayName(); if (e.key === 'Escape') setEditingName(false) }}
+                      placeholder="Your name"
+                      style={{
+                        fontSize: 13, padding: '4px 8px', border: '1px solid var(--line-2)',
+                        borderRadius: 'var(--r-md)', background: 'var(--surface-2)', flex: 1, maxWidth: 220,
+                      }}
+                    />
+                    <button onClick={handleSaveDisplayName} disabled={savingName} className="btn btn-primary" style={{ fontSize: 12, padding: '4px 10px' }}>
+                      {savingName ? 'Saving…' : 'Save'}
+                    </button>
+                    <button onClick={() => setEditingName(false)} className="btn btn-ghost" style={{ fontSize: 12, padding: '4px 10px' }}>Cancel</button>
+                  </div>
+                ) : (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                    <span style={{ fontSize: 13, color: displayName ? 'var(--ink)' : 'var(--muted-2)' }}>
+                      {displayName || 'Not set'}
+                    </span>
+                    <button onClick={() => setEditingName(true)} style={{ fontSize: 12, color: 'var(--muted)', textDecoration: 'underline', textUnderlineOffset: 2 }}>
+                      Edit
+                    </button>
+                  </div>
+                )}
               </div>
               <div className="list-row" style={{ borderBottom: 0 }}>
                 <span style={{ color: 'var(--muted)', fontSize: 13, width: 120 }}>Password</span>
-                <button className="btn" style={{ fontSize: 12.5 }} disabled>Change password</button>
+                <button className="btn" style={{ fontSize: 12.5 }} onClick={() => setShowPasswordModal(true)}>
+                  Change password
+                </button>
+              </div>
+            </div>
+
+            {/* Personalization */}
+            <SettingsHead title="Personalization" subtitle="Visual preferences" />
+            <div className="surface surface-pad" style={{ marginBottom: 20 }}>
+              <div className="list-row" style={{ borderBottom: 0 }}>
+                <div style={{ flex: 1 }}>
+                  <p style={{ fontSize: 13, fontWeight: 500 }}>Theme</p>
+                  <p style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>Choose between light and dark appearance</p>
+                </div>
+                <div className="seg">
+                  <button
+                    onClick={() => setTheme('light')}
+                    className={themeMounted && theme === 'light' ? 'on' : ''}>
+                    Light
+                  </button>
+                  <button
+                    onClick={() => setTheme('dark')}
+                    className={themeMounted && theme === 'dark' ? 'on' : ''}>
+                    Dark
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* Danger zone */}
+            <SettingsHead title="Danger zone" />
+            <div className="surface surface-pad">
+              <div className="list-row" style={{ borderBottom: 0 }}>
+                <div style={{ flex: 1 }}>
+                  <p style={{ fontSize: 13, fontWeight: 500, color: 'var(--neg)' }}>Reset all data</p>
+                  <p style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>Permanently deletes all transactions, accounts, budgets, and debts</p>
+                </div>
+                <button
+                  onClick={() => setShowResetConfirm(true)}
+                  className="btn"
+                  style={{ color: 'var(--neg)', borderColor: 'var(--neg)', fontSize: 12.5, flexShrink: 0 }}>
+                  Reset data
+                </button>
               </div>
             </div>
           </div>
@@ -346,11 +528,19 @@ export default function SettingsPage() {
               <div className="list-row">
                 <div style={{ flex: 1 }}>
                   <p style={{ fontSize: 13, fontWeight: 500 }}>Theme</p>
+                  <p style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>Also available under Profile › Personalization</p>
                 </div>
                 <div className="seg">
-                  <button disabled>Light</button>
-                  <button disabled>Dark</button>
-                  <button disabled className="on">System</button>
+                  <button
+                    onClick={() => setTheme('light')}
+                    className={themeMounted && theme === 'light' ? 'on' : ''}>
+                    Light
+                  </button>
+                  <button
+                    onClick={() => setTheme('dark')}
+                    className={themeMounted && theme === 'dark' ? 'on' : ''}>
+                    Dark
+                  </button>
                 </div>
               </div>
               <div className="list-row" style={{ borderBottom: 0 }}>
@@ -368,6 +558,21 @@ export default function SettingsPage() {
         return (
           <div>
             <SettingsHead title="Keyboard shortcuts" subtitle="Quick actions available throughout the app" />
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
+              <p style={{ fontSize: 12, color: 'var(--muted)' }}>Select your operating system</p>
+              <div className="seg">
+                <button
+                  onClick={() => setShortcutOsAndSave('mac')}
+                  className={shortcutOs === 'mac' ? 'on' : ''}>
+                  macOS
+                </button>
+                <button
+                  onClick={() => setShortcutOsAndSave('windows')}
+                  className={shortcutOs === 'windows' ? 'on' : ''}>
+                  Windows
+                </button>
+              </div>
+            </div>
             <div className="surface">
               <table className="tbl">
                 <thead>
@@ -377,7 +582,7 @@ export default function SettingsPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {SHORTCUTS.map(s => (
+                  {(shortcutOs === 'mac' ? MAC_SHORTCUTS : WIN_SHORTCUTS).map(s => (
                     <tr key={s.key}>
                       <td>
                         <kbd style={{ fontFamily: 'var(--font-geist-mono)', fontSize: 11, padding: '2px 6px', border: '1px solid var(--line-2)', borderRadius: 4, background: 'var(--surface-2)' }}>
@@ -424,11 +629,11 @@ export default function SettingsPage() {
               </button>
             ))}
             <button
-              onClick={handleLogout}
+              onClick={() => setShowSignOutConfirm(true)}
               style={{
                 display: 'block', width: '100%', textAlign: 'left',
                 padding: '10px 14px', fontSize: 13,
-                color: 'var(--muted)',
+                color: 'var(--neg)',
                 background: 'transparent',
                 cursor: 'pointer',
               }}>
@@ -442,6 +647,140 @@ export default function SettingsPage() {
           {renderTab()}
         </div>
       </div>
+
+      {/* Change Password Modal */}
+      {showPasswordModal && (
+        <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) { setShowPasswordModal(false); setCurrentPwd(''); setNewPwd(''); setConfirmPwd(''); setPwdError('') } }}>
+          <div className="modal" style={{ width: 400 }}>
+            <div className="modal-head">
+              <span className="modal-title">Change password</span>
+              <button onClick={() => { setShowPasswordModal(false); setCurrentPwd(''); setNewPwd(''); setConfirmPwd(''); setPwdError('') }} style={{ color: 'var(--muted)', display: 'flex' }}><X size={14} /></button>
+            </div>
+            <div className="modal-body" style={{ padding: '18px 22px', display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <div>
+                <label style={{ fontSize: 12, color: 'var(--muted)', display: 'block', marginBottom: 4 }}>Current password</label>
+                <input
+                  type="password"
+                  value={currentPwd}
+                  onChange={e => setCurrentPwd(e.target.value)}
+                  placeholder="Enter current password"
+                  style={{ width: '100%', fontSize: 13, padding: '7px 10px', border: '1px solid var(--line-2)', borderRadius: 'var(--r-md)', background: 'var(--surface-2)' }}
+                />
+              </div>
+              <div>
+                <label style={{ fontSize: 12, color: 'var(--muted)', display: 'block', marginBottom: 4 }}>New password</label>
+                <input
+                  type="password"
+                  value={newPwd}
+                  onChange={e => setNewPwd(e.target.value)}
+                  placeholder="At least 6 characters"
+                  style={{ width: '100%', fontSize: 13, padding: '7px 10px', border: '1px solid var(--line-2)', borderRadius: 'var(--r-md)', background: 'var(--surface-2)' }}
+                />
+              </div>
+              <div>
+                <label style={{ fontSize: 12, color: 'var(--muted)', display: 'block', marginBottom: 4 }}>Confirm new password</label>
+                <input
+                  type="password"
+                  value={confirmPwd}
+                  onChange={e => setConfirmPwd(e.target.value)}
+                  onKeyDown={e => { if (e.key === 'Enter') handleChangePassword() }}
+                  placeholder="Repeat new password"
+                  style={{ width: '100%', fontSize: 13, padding: '7px 10px', border: '1px solid var(--line-2)', borderRadius: 'var(--r-md)', background: 'var(--surface-2)' }}
+                />
+              </div>
+              {pwdError && <p style={{ fontSize: 12, color: 'var(--neg)' }}>{pwdError}</p>}
+            </div>
+            <div className="modal-foot">
+              <button className="btn btn-ghost" onClick={() => { setShowPasswordModal(false); setCurrentPwd(''); setNewPwd(''); setConfirmPwd(''); setPwdError('') }}>Cancel</button>
+              <button className="btn btn-primary" onClick={handleChangePassword} disabled={savingPwd || !currentPwd || !newPwd || !confirmPwd}>
+                {savingPwd ? 'Updating…' : 'Update password'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Sign-Out Confirmation Modal */}
+      {showSignOutConfirm && (
+        <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) setShowSignOutConfirm(false) }}>
+          <div className="modal" style={{ width: 360 }}>
+            <div className="modal-head">
+              <span className="modal-title">Sign out of Tally?</span>
+              <button onClick={() => setShowSignOutConfirm(false)} style={{ color: 'var(--muted)', display: 'flex' }}><X size={14} /></button>
+            </div>
+            <div className="modal-body" style={{ padding: '18px 22px' }}>
+              <p style={{ fontSize: 13, color: 'var(--muted)' }}>Your local data will remain on this device. You can sign back in at any time.</p>
+            </div>
+            <div className="modal-foot">
+              <button className="btn btn-ghost" onClick={() => setShowSignOutConfirm(false)}>Cancel</button>
+              <button className="btn btn-primary" style={{ background: 'var(--neg)', borderColor: 'var(--neg)' }} onClick={handleLogout}>
+                Sign out
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Reset Data — Step 1: Confirmation */}
+      {showResetConfirm && (
+        <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) setShowResetConfirm(false) }}>
+          <div className="modal" style={{ width: 400 }}>
+            <div className="modal-head">
+              <span className="modal-title">Reset all data?</span>
+              <button onClick={() => setShowResetConfirm(false)} style={{ color: 'var(--muted)', display: 'flex' }}><X size={14} /></button>
+            </div>
+            <div className="modal-body" style={{ padding: '18px 22px' }}>
+              <p style={{ fontSize: 13, color: 'var(--muted)' }}>
+                This will permanently delete all your transactions, accounts, budgets, and debts — both locally and from the cloud. <strong style={{ color: 'var(--ink)' }}>This cannot be undone.</strong>
+              </p>
+            </div>
+            <div className="modal-foot">
+              <button className="btn btn-ghost" onClick={() => setShowResetConfirm(false)}>Cancel</button>
+              <button
+                className="btn btn-primary"
+                style={{ background: 'var(--neg)', borderColor: 'var(--neg)' }}
+                onClick={() => { setShowResetConfirm(false); setShowResetPassword(true) }}>
+                Continue
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Reset Data — Step 2: Password Verification */}
+      {showResetPassword && (
+        <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) { setShowResetPassword(false); setResetPwd(''); setResetPwdError('') } }}>
+          <div className="modal" style={{ width: 400 }}>
+            <div className="modal-head">
+              <span className="modal-title">Confirm with password</span>
+              <button onClick={() => { setShowResetPassword(false); setResetPwd(''); setResetPwdError('') }} style={{ color: 'var(--muted)', display: 'flex' }}><X size={14} /></button>
+            </div>
+            <div className="modal-body" style={{ padding: '18px 22px', display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <p style={{ fontSize: 13, color: 'var(--muted)' }}>Enter your password to confirm the data reset.</p>
+              <input
+                type="password"
+                autoFocus
+                value={resetPwd}
+                onChange={e => setResetPwd(e.target.value)}
+                onKeyDown={e => { if (e.key === 'Enter') handleResetData() }}
+                placeholder="Your password"
+                style={{ width: '100%', fontSize: 13, padding: '7px 10px', border: '1px solid var(--line-2)', borderRadius: 'var(--r-md)', background: 'var(--surface-2)' }}
+              />
+              {resetPwdError && <p style={{ fontSize: 12, color: 'var(--neg)' }}>{resetPwdError}</p>}
+            </div>
+            <div className="modal-foot">
+              <button className="btn btn-ghost" onClick={() => { setShowResetPassword(false); setResetPwd(''); setResetPwdError('') }}>Cancel</button>
+              <button
+                className="btn btn-primary"
+                style={{ background: 'var(--neg)', borderColor: 'var(--neg)' }}
+                onClick={handleResetData}
+                disabled={resetting || !resetPwd}>
+                {resetting ? 'Resetting…' : 'Confirm & reset'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
