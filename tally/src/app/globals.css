@@ -151,11 +151,67 @@
 .dark .btn-primary:hover {
   background: var(--ink-2);
   border-color: var(--ink-2);
+  box-shadow: 0 1px 3px rgba(0,0,0,0.4), inset 0 1px 0 rgba(0,0,0,0.06);
 }
-.dark .btn-primary:active { background: var(--ink); }
+.dark .btn-primary:active {
+  background: #b8b8b6;
+  border-color: #b8b8b6;
+  box-shadow: 0 1px 1px rgba(0,0,0,0.25);
+}
 
 /* Toggle knob: white in light mode, dark in dark mode */
 .dark .toggle::after { background: var(--bg); }
+
+/* ── Dark Mode Polish Pass ──────────────────────────────────────────
+   Fixes hardcoded light-only shadows, hover states, and glass effects.
+   In dark mode: no white inset catchlights; shadows go outward/downward;
+   near-white primary buttons stay in the light register on interaction.
+─────────────────────────────────────────────────────────────────── */
+
+/* Topbar: replace hardcoded light frosted-glass with dark equivalent */
+.dark .topbar {
+  background: rgba(15, 15, 14, 0.82);
+  border-bottom-color: rgba(255,255,255,0.06);
+}
+
+/* Generic buttons: remove white inset catchlight, use muted outward shadow */
+.dark .btn {
+  box-shadow: 0 1px 2px rgba(0,0,0,0.25),
+              inset 0 1px 0 rgba(255,255,255,0.05);
+}
+.dark .btn:hover {
+  box-shadow: 0 1px 3px rgba(0,0,0,0.35),
+              inset 0 1px 0 rgba(255,255,255,0.05);
+}
+.dark .btn:active { box-shadow: none; }
+
+/* Primary button: near-white on dark bg — shadow faces downward not up */
+.dark .btn-primary {
+  box-shadow: 0 1px 3px rgba(0,0,0,0.4),
+              inset 0 1px 0 rgba(0,0,0,0.06);
+}
+
+/* Segmented control active: tame the rgba(255,255,255,0.8) white glow */
+.dark .seg button.on {
+  box-shadow: 0 1px 2px rgba(0,0,0,0.3),
+              inset 0 1px 0 rgba(255,255,255,0.06);
+}
+
+/* Chip active (near-white bg, dark text): inset faces down into the surface */
+.dark .chip.on {
+  box-shadow: 0 1px 3px rgba(0,0,0,0.3),
+              inset 0 1px 0 rgba(0,0,0,0.07);
+}
+
+/* Calendar today: near-white badge — dark text so it doesn't disappear */
+.dark .cal-cell.today .cal-day { color: var(--bg); }
+
+/* Keyboard hint inside primary button: near-white btn = use dark hint */
+.dark .btn-primary .kbd {
+  color: rgba(0,0,0,0.4);
+  border-color: rgba(0,0,0,0.15);
+  background: rgba(0,0,0,0.05);
+}
 
 @layer base {
   * {
