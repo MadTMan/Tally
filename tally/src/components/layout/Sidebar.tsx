@@ -4,6 +4,7 @@ import { usePathname, useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { useUser } from '@/hooks/useUser'
 import { useWallets, useAccountBalances } from '@/hooks/useAccounts'
+import { useShortcutOs } from '@/hooks/useShortcutOs'
 import type { AccountType } from '@/types'
 
 const Icon = ({ name, size = 14, stroke = 1.5 }: { name: string; size?: number; stroke?: number }) => {
@@ -62,6 +63,7 @@ export function Sidebar() {
   const { user } = useUser()
   const wallets = useWallets(user?.id)
   const balances = useAccountBalances(user?.id)
+  const shortcutOs = useShortcutOs()
 
   const email = user?.email ?? ''
   const initial = email ? email[0].toUpperCase() : 'T'
@@ -91,13 +93,13 @@ export function Sidebar() {
         <button className="sb-item" onClick={openNew} style={{ color: 'var(--ink)' }}>
           <span className="sb-item-icon"><Icon name="plus" size={14} /></span>
           <span style={{ fontWeight: 500 }}>New transaction</span>
-          <span className="sb-item-kbd">⌘N</span>
+          <span className="sb-item-kbd">{shortcutOs === 'mac' ? '⌘N' : 'Ctrl+N'}</span>
         </button>
         <button className="sb-item" style={{ color: 'var(--ink-2)', width: '100%', textAlign: 'left' }}
           onClick={() => window.dispatchEvent(new CustomEvent('tally:open-search'))}>
           <span className="sb-item-icon"><Icon name="search" size={14} /></span>
           <span>Search</span>
-          <span className="sb-item-kbd">⌘K</span>
+          <span className="sb-item-kbd">{shortcutOs === 'mac' ? '⌘K' : 'Ctrl+K'}</span>
         </button>
       </div>
 

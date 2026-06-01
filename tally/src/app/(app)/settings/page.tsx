@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation'
 import { useTheme } from 'next-themes'
 import { X } from 'lucide-react'
 import { useUser } from '@/hooks/useUser'
+import { useAppStore } from '@/lib/store'
 import { createClient } from '@/lib/supabase/client'
 import { db } from '@/lib/db'
 import { seedDefaultCategories } from '@/lib/db/seeds'
@@ -122,8 +123,9 @@ export default function SettingsPage() {
   const [resetPwdError, setResetPwdError] = useState('')
   const [resetting, setResetting] = useState(false)
 
-  // Shortcuts OS toggle
-  const [shortcutOs, setShortcutOs] = useState<'mac' | 'windows'>('mac')
+  // Shortcuts OS toggle — global via Zustand (initialized from localStorage by useShortcutOs in Topbar/Sidebar)
+  const shortcutOs = useAppStore(s => s.shortcutOs)
+  const setShortcutOsInStore = useAppStore(s => s.setShortcutOs)
 
   // Available currencies
   const [activeCurrencies, setActiveCurrencies] = useState<string[]>([])
@@ -131,8 +133,6 @@ export default function SettingsPage() {
 
   useEffect(() => {
     setThemeMounted(true)
-    const savedOs = (typeof window !== 'undefined' && localStorage.getItem('tally_shortcut_os')) as 'mac' | 'windows' | null
-    if (savedOs) setShortcutOs(savedOs)
   }, [])
 
   useEffect(() => {
@@ -276,7 +276,7 @@ export default function SettingsPage() {
   }
 
   function setShortcutOsAndSave(os: 'mac' | 'windows') {
-    setShortcutOs(os)
+    setShortcutOsInStore(os)
     localStorage.setItem('tally_shortcut_os', os)
   }
 

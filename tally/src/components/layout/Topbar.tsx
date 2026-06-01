@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { usePathname } from 'next/navigation'
 import Link from 'next/link'
 import { ActivityReview } from '@/components/activity/ActivityReview'
+import { useShortcutOs } from '@/hooks/useShortcutOs'
 
 const ChevronRight = () => (
   <svg width={11} height={11} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" style={{ color: 'var(--muted-2)' }}>
@@ -48,6 +49,7 @@ export function Topbar() {
   const label = crumbEntry?.[1] ?? ''
   const crumbPath = crumbEntry?.[0] ?? '/dashboard'
 
+  const shortcutOs = useShortcutOs()
   const [activityOpen, setActivityOpen] = useState(false)
 
   function openNew() {
@@ -69,7 +71,7 @@ export function Topbar() {
             style={{ cursor: 'pointer' }}>
             <SearchIcon />
             <span style={{ flex: 1, fontSize: 12.5, color: 'var(--muted)' }}>Search transactions…</span>
-            <span className="search-kbd">⌘K</span>
+            <span className="search-kbd">{shortcutOs === 'mac' ? '⌘K' : 'Ctrl+K'}</span>
           </div>
           <button className="btn" onClick={() => setActivityOpen(true)} style={{ gap: 5 }} title="Activity Review">
             <ActivityIcon />
@@ -78,7 +80,7 @@ export function Topbar() {
           <button className="btn btn-primary" onClick={openNew} style={{ gap: 5 }}>
             <PlusIcon />
             New
-            <span className="kbd">⌘N</span>
+            <span className="kbd">{shortcutOs === 'mac' ? '⌘N' : 'Ctrl+N'}</span>
           </button>
         </div>
       </div>
