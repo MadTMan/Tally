@@ -113,7 +113,7 @@ export function TransactionForm({ userId, currency = 'BDT', transaction, onSucce
         await createTransaction({
           type: 'expense', amount: feeAmt, account_id: accountId,
           to_account_id: null, category_id: null, budget_id: null, is_settlement: null,
-          note: 'Transfer fee', date, group_expense_id: null, user_id: userId,
+          note: 'Transfer fee', date, time: time || null, group_expense_id: null, user_id: userId,
         })
       }
 

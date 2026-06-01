@@ -10,9 +10,15 @@ export function useTransactions(userId: string | null | undefined, limit = 100) 
     () => userId
       ? db.transactions
           .where('user_id').equals(userId)
-          .and(t => t.deleted_at === null)
-          .sortBy('date')
-          .then(results => results.reverse().slice(0, limit))
+          .toArray()
+          .then(results =>
+            results
+              .filter(t => t.deleted_at == null)
+              .sort((a, b) =>
+                b.date.localeCompare(a.date) || b.created_at.localeCompare(a.created_at)
+              )
+              .slice(0, limit)
+          )
       : Promise.resolve([]),
     [userId, limit]
   )
@@ -23,7 +29,7 @@ export function useTransactionsByDate(userId: string | null | undefined, date: s
     () => userId
       ? db.transactions
           .where('user_id').equals(userId)
-          .and(t => t.deleted_at === null && t.date === date)
+          .and(t => t.deleted_at == null && t.date === date)
           .toArray()
       : Promise.resolve([]),
     [userId, date]

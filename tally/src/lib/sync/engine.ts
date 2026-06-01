@@ -94,7 +94,8 @@ export class SyncEngine {
           for (const row of data) {
             const local = await table.get(row.id)
             if (!local) {
-              await table.add(row)
+              // Don't resurrect rows the server has already soft-deleted
+              if (!row.deleted_at) await table.add(row)
             } else if (row.updated_at > local.updated_at) {
               await table.put(row)
             }
