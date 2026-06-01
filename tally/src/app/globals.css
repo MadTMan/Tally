@@ -137,6 +137,26 @@
   --sidebar-ring: #f0f0ef;
 }
 
+/* Elements that use background: var(--ink) with color: #fff need the text color
+   inverted in dark mode because --ink becomes near-white (#f0f0ef). */
+.dark .sb-brand-mark,
+.dark .sb-avatar,
+.dark .sb-item-badge,
+.dark .btn-primary,
+.dark .tag.solid,
+.dark .chip.on,
+.dark .toast-custom,
+.dark .av.solid { color: var(--bg); }
+
+.dark .btn-primary:hover {
+  background: var(--ink-2);
+  border-color: var(--ink-2);
+}
+.dark .btn-primary:active { background: var(--ink); }
+
+/* Toggle knob: white in light mode, dark in dark mode */
+.dark .toggle::after { background: var(--bg); }
+
 @layer base {
   * {
     box-sizing: border-box;

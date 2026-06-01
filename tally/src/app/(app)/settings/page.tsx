@@ -6,6 +6,7 @@ import { X } from 'lucide-react'
 import { useUser } from '@/hooks/useUser'
 import { createClient } from '@/lib/supabase/client'
 import { db } from '@/lib/db'
+import { seedDefaultCategories } from '@/lib/db/seeds'
 import { format } from 'date-fns'
 import { toast } from 'sonner'
 import { SUPPORTED_CURRENCIES } from '@/lib/currencies'
@@ -235,11 +236,11 @@ export default function SettingsPage() {
     const supabase = createClient()
     const { error: verifyError } = await supabase.auth.signInWithPassword({ email: user.email!, password: resetPwd })
     if (verifyError) { setResetPwdError('Incorrect password'); setResetting(false); return }
-    // Hard delete all user data from server (RLS allows owner deletes)
+    // Hard delete user data from server; best-effort (some group tables use group-scoped RLS)
     await Promise.all(
       SYNCABLE_TABLES.map(t => supabase.from(t).delete().eq('user_id', user.id))
     )
-    // Clear local storage
+    // Clear local Dexie tables
     await Promise.all([
       db.accounts.where('user_id').equals(user.id).delete(),
       db.transactions.where('user_id').equals(user.id).delete(),
@@ -252,8 +253,15 @@ export default function SettingsPage() {
       db.group_expenses.where('user_id').equals(user.id).delete(),
       db.group_expense_splits.where('user_id').equals(user.id).delete(),
       db.sync_queue.clear(),
-      db.watermarks.clear(),
     ])
+    // Advance all watermarks to NOW so next pull doesn't re-download any records
+    // that survived the server delete (e.g. group-scoped tables)
+    const resetAt = new Date().toISOString()
+    await Promise.all(
+      SYNCABLE_TABLES.map(t => db.watermarks.put({ table_name: t, last_pulled_at: resetAt }))
+    )
+    // Re-seed default categories so the app is usable immediately after reset
+    await seedDefaultCategories(user.id)
     setResetting(false)
     setShowResetPassword(false)
     setResetPwd('')
