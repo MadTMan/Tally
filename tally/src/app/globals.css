@@ -96,6 +96,7 @@
   --sidebar-accent-foreground: #0a0a0a;
   --sidebar-border: #ebebe8;
   --sidebar-ring: #0a0a0a;
+  --topbar-bg: rgba(250, 250, 249, 0.85);
 }
 
 .dark {
@@ -135,6 +136,7 @@
   --sidebar-accent-foreground: #f0f0ef;
   --sidebar-border: #333331;
   --sidebar-ring: #f0f0ef;
+  --topbar-bg: rgba(15, 15, 14, 0.82);
 }
 
 /* Elements that use background: var(--ink) with color: #fff need the text color
@@ -167,12 +169,6 @@
    In dark mode: no white inset catchlights; shadows go outward/downward;
    near-white primary buttons stay in the light register on interaction.
 ─────────────────────────────────────────────────────────────────── */
-
-/* Topbar: replace hardcoded light frosted-glass with dark equivalent */
-.dark .topbar {
-  background: rgba(15, 15, 14, 0.82);
-  border-bottom-color: rgba(255,255,255,0.06);
-}
 
 /* Generic buttons: remove white inset catchlight, use muted outward shadow */
 .dark .btn {
@@ -428,7 +424,7 @@
   justify-content: space-between;
   padding: 14px 28px;
   border-bottom: 1px solid var(--line);
-  background: rgba(250, 250, 249, 0.85);
+  background: var(--topbar-bg);
   position: sticky;
   top: 0;
   z-index: 5;
