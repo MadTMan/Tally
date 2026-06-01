@@ -15,7 +15,9 @@ export function useTransactions(userId: string | null | undefined, limit = 100) 
             results
               .filter(t => t.deleted_at == null)
               .sort((a, b) =>
-                b.date.localeCompare(a.date) || b.created_at.localeCompare(a.created_at)
+                b.date.localeCompare(a.date) ||
+                (b.time ?? '').localeCompare(a.time ?? '') ||
+                b.created_at.localeCompare(a.created_at)
               )
               .slice(0, limit)
           )
