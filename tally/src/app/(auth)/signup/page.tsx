@@ -1,13 +1,15 @@
 'use client'
-import { useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { useState, Suspense } from 'react'
+import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
 import { seedDefaultCategories } from '@/lib/db/seeds'
 import { SUPPORTED_CURRENCIES as CURRENCIES } from '@/lib/currencies'
 
-export default function SignupPage() {
+function SignupForm() {
   const router = useRouter()
+  const searchParams = useSearchParams()
+  const redirectTo = searchParams.get('redirect') ?? '/dashboard'
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [currency, setCurrency] = useState('BDT')
@@ -30,7 +32,7 @@ export default function SignupPage() {
       return
     }
     await seedDefaultCategories(data.user.id)
-    router.push('/dashboard')
+    router.push(redirectTo)
     router.refresh()
   }
 
@@ -88,8 +90,12 @@ export default function SignupPage() {
       </button>
       <p style={{ textAlign: 'center', fontSize: 12.5, color: 'var(--muted)' }}>
         Already have an account?{' '}
-        <Link href="/login" style={{ color: 'var(--muted)', borderBottom: '1px solid var(--line-2)' }}>Sign in</Link>
+        <Link href={`/login${redirectTo !== '/dashboard' ? `?redirect=${encodeURIComponent(redirectTo)}` : ''}`} style={{ color: 'var(--muted)', borderBottom: '1px solid var(--line-2)' }}>Sign in</Link>
       </p>
     </form>
   )
+}
+
+export default function SignupPage() {
+  return <Suspense><SignupForm /></Suspense>
 }

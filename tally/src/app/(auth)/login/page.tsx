@@ -1,11 +1,13 @@
 'use client'
-import { useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { useState, Suspense } from 'react'
+import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
 
-export default function LoginPage() {
+function LoginForm() {
   const router = useRouter()
+  const searchParams = useSearchParams()
+  const redirectTo = searchParams.get('redirect') ?? '/dashboard'
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -21,7 +23,7 @@ export default function LoginPage() {
       setError(error.message)
       setLoading(false)
     } else {
-      router.push('/dashboard')
+      router.push(redirectTo)
       router.refresh()
     }
   }
@@ -67,8 +69,12 @@ export default function LoginPage() {
       </button>
       <div style={{ display: 'flex', justifyContent: 'center', gap: 16, fontSize: 12.5, color: 'var(--muted)' }}>
         <Link href="/forgot-password" style={{ color: 'var(--muted)', borderBottom: '1px solid var(--line-2)' }}>Forgot password?</Link>
-        <Link href="/signup" style={{ color: 'var(--muted)', borderBottom: '1px solid var(--line-2)' }}>Create account</Link>
+        <Link href={`/signup${redirectTo !== '/dashboard' ? `?redirect=${encodeURIComponent(redirectTo)}` : ''}`} style={{ color: 'var(--muted)', borderBottom: '1px solid var(--line-2)' }}>Create account</Link>
       </div>
     </form>
   )
+}
+
+export default function LoginPage() {
+  return <Suspense><LoginForm /></Suspense>
 }

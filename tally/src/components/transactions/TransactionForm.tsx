@@ -1,13 +1,14 @@
 'use client'
 import { useState, useEffect } from 'react'
 import { createTransaction, updateTransaction, softDeleteTransaction } from '@/hooks/useTransactions'
+import { useGroups, useGroupMembers, createGroupExpense } from '@/hooks/useGroups'
 import { evaluateMath } from '@/lib/math'
 import { useAccounts } from '@/hooks/useAccounts'
 import { useBudgets } from '@/hooks/useBudgets'
 import { CategoryPicker } from '@/components/categories/CategoryPicker'
 import { toast } from 'sonner'
 import { format } from 'date-fns'
-import type { Transaction, TransactionType } from '@/types'
+import type { Transaction, TransactionType, SplitMethod } from '@/types'
 
 const TYPES: { value: TransactionType; label: string }[] = [
   { value: 'expense',  label: 'Expense' },
@@ -47,8 +48,16 @@ export function TransactionForm({ userId, currency = 'BDT', transaction, onSucce
   const [saving, setSaving] = useState(false)
   const [deleting, setDeleting] = useState(false)
 
+  // Group expense state
+  const [groupId, setGroupId] = useState<string | null>(null)
+  const [groupSplitMethod, setGroupSplitMethod] = useState<SplitMethod>('equal')
+  const [groupSelectedMembers, setGroupSelectedMembers] = useState<string[]>([])
+  const [groupPerMember, setGroupPerMember] = useState<Record<string, string>>({})
+
   const accounts = useAccounts(userId)
   const budgets = useBudgets(userId)
+  const groups = useGroups(userId)
+  const groupMembers = useGroupMembers(groupId)
   const wallets = accounts?.filter(a => a.account_class === 'wallet')
   const liabilities = accounts?.filter(a => a.account_class === 'liability')
 
@@ -68,7 +77,20 @@ export function TransactionForm({ userId, currency = 'BDT', transaction, onSucce
       const saved = defaults[`categoryId_${type}`]
       if (saved) setCategoryId(saved)
     }
+    // Clear group fields when type changes off expense
+    if (type !== 'expense') setGroupId(null)
   }, [type]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Init selected members when a group is picked
+  useEffect(() => {
+    if (groupId && groupMembers) {
+      const activeIds = groupMembers.filter(m => m.status === 'active').map(m => m.member_user_id)
+      setGroupSelectedMembers(activeIds)
+      setGroupPerMember({})
+    } else {
+      setGroupSelectedMembers([])
+    }
+  }, [groupId, groupMembers?.length]) // eslint-disable-line react-hooks/exhaustive-deps
 
   async function handleSave() {
     const evaledAmount = evaluateMath(amount)
@@ -104,6 +126,37 @@ export function TransactionForm({ userId, currency = 'BDT', transaction, onSucce
           }),
         },
       })
+    } else if (type === 'expense' && groupId && groupSelectedMembers.length > 0) {
+      // Group expense path
+      const participants = groupSelectedMembers.map(mid => {
+        const val = parseFloat(groupPerMember[mid] ?? '0') || 0
+        return {
+          member_user_id: mid,
+          ...(groupSplitMethod === 'exact' ? { exactAmount: val }
+            : groupSplitMethod === 'percentage' ? { percentage: val }
+            : groupSplitMethod === 'shares' ? { share: val || 1 }
+            : {}),
+        }
+      })
+      const { groupExpense } = await createGroupExpense({
+        user_id: userId,
+        group_id: groupId,
+        paid_by_user_id: userId,
+        split_method: groupSplitMethod,
+        total_amount: evaledAmount!,
+        description: note.trim() || '',
+        account_id: accountId,
+        category_id: categoryId,
+        budget_id: budgetId,
+        date,
+        time: time || null,
+        note: null,
+        participants,
+      })
+      localStorage.setItem(LS_KEY, JSON.stringify({ type, accountId, [`categoryId_${type}`]: categoryId }))
+      setSaving(false)
+      onSuccess?.()
+      toast('Group expense saved', { description: groupExpense.description, action: { label: 'Undo', onClick: () => softDeleteTransaction(groupExpense.transaction_id) } })
     } else {
       const tx = await createTransaction({ ...payload, group_expense_id: null, user_id: userId })
 
@@ -205,6 +258,77 @@ export function TransactionForm({ userId, currency = 'BDT', transaction, onSucce
             ))}
           </div>
         </div>
+      )}
+
+      {/* Group (expenses only, not edit mode for existing group expenses) */}
+      {type === 'expense' && !isEdit && groups && groups.length > 0 && (
+        <div className="cmd-row">
+          <span className="cmd-row-label">Group</span>
+          <div className="cmd-row-val">
+            <button type="button" className={`chip${!groupId ? ' on' : ''}`} onClick={() => setGroupId(null)}>None</button>
+            {groups.map(g => (
+              <button key={g.id} type="button" className={`chip${groupId === g.id ? ' on' : ''}`} onClick={() => setGroupId(g.id)}>
+                {g.name}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Group split fields — revealed when a group is selected */}
+      {type === 'expense' && groupId && !isEdit && (
+        <>
+          <div className="cmd-row">
+            <span className="cmd-row-label">Split</span>
+            <div className="cmd-row-val">
+              {(['equal', 'exact', 'percentage', 'shares'] as SplitMethod[]).map(m => (
+                <button key={m} type="button" className={`chip${groupSplitMethod === m ? ' on' : ''}`} onClick={() => setGroupSplitMethod(m)}>
+                  {m === 'equal' ? 'Equal' : m === 'exact' ? 'Exact' : m === 'percentage' ? '%' : 'Shares'}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="cmd-row" style={{ alignItems: 'flex-start' }}>
+            <span className="cmd-row-label" style={{ paddingTop: 4 }}>Members</span>
+            <div className="cmd-row-val" style={{ flexDirection: 'column', gap: 6 }}>
+              {(groupMembers ?? []).filter(m => m.status === 'active').map(m => {
+                const mid = m.member_user_id
+                const isSelected = groupSelectedMembers.includes(mid)
+                const isMe = mid === userId
+                return (
+                  <div key={mid} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <input
+                      type="checkbox"
+                      checked={isSelected}
+                      onChange={() => setGroupSelectedMembers(prev =>
+                        prev.includes(mid) ? prev.filter(id => id !== mid) : [...prev, mid]
+                      )}
+                      style={{ width: 13, height: 13 }}
+                    />
+                    <span style={{ fontSize: 12.5, flex: 1 }}>{isMe ? 'You' : m.display_name}</span>
+                    {groupSplitMethod !== 'equal' && isSelected && (
+                      <input
+                        type="number"
+                        className="input"
+                        min="0"
+                        step="any"
+                        placeholder={groupSplitMethod === 'shares' ? 'Shares' : groupSplitMethod === 'percentage' ? '%' : 'Amount'}
+                        value={groupPerMember[mid] ?? ''}
+                        onChange={e => setGroupPerMember(prev => ({ ...prev, [mid]: e.target.value }))}
+                        style={{ width: 80, fontSize: 12 }}
+                      />
+                    )}
+                    {groupSplitMethod === 'equal' && isSelected && amount && (evaluateMath(amount) ?? 0) > 0 && groupSelectedMembers.length > 0 && (
+                      <span style={{ fontSize: 11, color: 'var(--muted)', fontFamily: 'var(--font-geist-mono)' }}>
+                        {((evaluateMath(amount) ?? 0) / groupSelectedMembers.length).toFixed(2)}
+                      </span>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+        </>
       )}
 
       {/* Wallet / From — expenses include liabilities (credit cards) */}
