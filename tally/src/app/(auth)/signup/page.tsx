@@ -15,6 +15,7 @@ function SignupForm() {
   const [currency, setCurrency] = useState('BDT')
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
+  const [confirmationSent, setConfirmationSent] = useState(false)
 
   async function handleSubmit(e: { preventDefault(): void }) {
     e.preventDefault()
@@ -26,14 +27,43 @@ function SignupForm() {
       password,
       options: { data: { currency } },
     })
-    if (error || !data.user) {
-      setError(error?.message ?? 'Signup failed. Please try again.')
+    if (error) {
+      setError(error.message)
+      setLoading(false)
+      return
+    }
+    if (!data.user) {
+      // Supabase email-enumeration protection: returns null user (no error) when
+      // the email is already registered. Guide the user to sign in instead.
+      setError('An account with this email may already exist. Try signing in, or check your inbox for a confirmation email.')
+      setLoading(false)
+      return
+    }
+    if (!data.session) {
+      // Email confirmation is required — user exists but can't log in yet.
+      setError(null)
+      setConfirmationSent(true)
       setLoading(false)
       return
     }
     await seedDefaultCategories(data.user.id)
     router.push(redirectTo)
     router.refresh()
+  }
+
+  if (confirmationSent) {
+    return (
+      <div className="surface surface-pad" style={{ display: 'flex', flexDirection: 'column', gap: 14, textAlign: 'center' }}>
+        <p style={{ fontSize: 24 }}>📬</p>
+        <p style={{ fontSize: 15, fontWeight: 500 }}>Check your inbox</p>
+        <p style={{ fontSize: 13, color: 'var(--muted)' }}>
+          We sent a confirmation link to <strong>{email}</strong>. Click it to activate your account, then come back to sign in.
+        </p>
+        <Link href={`/login${redirectTo !== '/dashboard' ? `?redirect=${encodeURIComponent(redirectTo)}` : ''}`} className="btn btn-primary" style={{ textAlign: 'center', justifyContent: 'center' }}>
+          Go to sign in
+        </Link>
+      </div>
+    )
   }
 
   return (
