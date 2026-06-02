@@ -133,7 +133,7 @@ export default function GroupsPage() {
         })
         results.push({
           label,
-          url: error ? '' : `${window.location.origin}/invite/${token}`,
+          url: error ? '' : `${window.location.origin}/invite/${token}?g=${encodeURIComponent(g.name)}`,
           copied: false,
         })
       }

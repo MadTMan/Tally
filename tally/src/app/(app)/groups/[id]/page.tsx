@@ -216,7 +216,7 @@ function GroupDetailContent() {
     if (error) {
       toast.error('Failed to generate invite link')
     } else {
-      const url = `${window.location.origin}/invite/${token}`
+      const url = `${window.location.origin}/invite/${token}?g=${encodeURIComponent(group!.name)}`
       setInviteUrl(url)
     }
     setGeneratingInvite(false)

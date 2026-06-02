@@ -1,6 +1,6 @@
 'use client'
 import { useState, useEffect, Suspense } from 'react'
-import { useParams, useRouter } from 'next/navigation'
+import { useParams, useRouter, useSearchParams } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { syncEngine } from '@/lib/sync/engine'
 import { db } from '@/lib/db'
@@ -9,54 +9,26 @@ type Status = 'loading' | 'valid' | 'invalid' | 'already_member' | 'not_authenti
 
 function InviteContent() {
   const params = useParams()
+  const searchParams = useSearchParams()
   const token = params.token as string
   const router = useRouter()
 
+  // Group name is encoded in the URL as ?g= when the link is generated.
+  // Authoritative validation always goes through the claim_invitation RPC —
+  // we never query group_invitations directly because RLS only lets the creator
+  // read their own rows, which would show "invalid" for every invitee.
+  const groupNameFromUrl = searchParams.get('g') ?? 'this group'
+
   const [status, setStatus] = useState<Status>('loading')
-  const [groupName, setGroupName] = useState('')
+  const [groupName, setGroupName] = useState(groupNameFromUrl)
   const [groupId, setGroupId] = useState('')
   const [errorMsg, setErrorMsg] = useState('')
-  const [isAuthenticated, setIsAuthenticated] = useState(false)
 
   useEffect(() => {
     async function init() {
       const supabase = createClient()
       const { data: { session } } = await supabase.auth.getSession()
-      setIsAuthenticated(!!session)
-
-      // Fetch invite + group name (server validates token existence; expiry checked on claim)
-      const { data, error } = await supabase
-        .from('group_invitations')
-        .select('id, expires_at, accepted_at, groups(name, id)')
-        .eq('token', token)
-        .single()
-
-      if (error || !data) { setStatus('invalid'); return }
-
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const inv = data as any as {
-        id: string
-        expires_at: string
-        accepted_at: string | null
-        groups: { name: string; id: string } | null
-      }
-
-      if (inv.accepted_at || new Date(inv.expires_at) < new Date()) {
-        setStatus('invalid')
-        return
-      }
-
-      const gName = inv.groups?.name ?? 'a group'
-      const gId = inv.groups?.id ?? ''
-      setGroupName(gName)
-      setGroupId(gId)
-
-      if (!session) {
-        setStatus('not_authenticated')
-        return
-      }
-
-      setStatus('valid')
+      setStatus(session ? 'valid' : 'not_authenticated')
     }
     init()
   }, [token])
@@ -73,10 +45,16 @@ function InviteContent() {
         setStatus('already_member')
         return
       }
+      if (err === 'invalid_or_expired') {
+        setStatus('invalid')
+        return
+      }
       setErrorMsg(err)
       setStatus('error')
       return
     }
+
+    setGroupId(data.group_id ?? '')
 
     // Reset watermarks for group tables so the full history is pulled on sync
     await Promise.all([
