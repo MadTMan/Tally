@@ -1,0 +1,3 @@
+#!/bin/sh
+node scripts/refresh-claude-md.js && git add CLAUDE.md
+exit 0

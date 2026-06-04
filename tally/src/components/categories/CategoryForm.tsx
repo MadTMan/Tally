@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { X } from 'lucide-react'
 import { createCategory, updateCategory } from '@/hooks/useCategories'
 import { useCategories } from '@/hooks/useCategories'
+import { db } from '@/lib/db'
 import { toast } from 'sonner'
 import type { Category, CategoryType } from '@/types'
 
@@ -77,7 +78,8 @@ export function CategoryForm({ userId, category, onClose }: Props) {
       await updateCategory(category.id, { name: name.trim(), icon, color, type: catType, parent_id: parentId })
       toast('Category updated')
     } else {
-      await createCategory({ user_id: userId, name: name.trim(), icon, color, type: catType, parent_id: parentId, order: Date.now() })
+      const count = await db.categories.where('user_id').equals(userId).count()
+      await createCategory({ user_id: userId, name: name.trim(), icon, color, type: catType, parent_id: parentId, order: count })
       toast('Category created')
     }
     setSaving(false)

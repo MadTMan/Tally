@@ -2,6 +2,7 @@
 import { useState } from 'react'
 import { X } from 'lucide-react'
 import { createAccount, updateAccount, deleteAccount } from '@/hooks/useAccounts'
+import { db } from '@/lib/db'
 import { toast } from 'sonner'
 import type { Account, AccountClass, AccountType } from '@/types'
 
@@ -48,6 +49,7 @@ export function AccountForm({ userId, currency = 'BDT', account, onClose }: Prop
       await updateAccount(account.id, { name: name.trim(), account_class: accountClass, type, initial_balance: balance })
       toast('Account updated')
     } else {
+      const count = await db.accounts.where('user_id').equals(userId).count()
       await createAccount({
         user_id: userId,
         name: name.trim(),
@@ -56,7 +58,7 @@ export function AccountForm({ userId, currency = 'BDT', account, onClose }: Prop
         initial_balance: balance,
         currency,
         is_default: false,
-        order: Date.now(),
+        order: count,
         archived_at: null,
       })
       toast('Account created')

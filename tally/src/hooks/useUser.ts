@@ -11,11 +11,13 @@ export function useUser() {
   useEffect(() => {
     const supabase = createClient()
 
-    // getSession reads from localStorage — no network call, instant
-    supabase.auth.getSession().then(({ data }) => {
-      setUser(data.session?.user ?? null)
-      setLoading(false)
-    })
+    // getSession reads from localStorage but may trigger a network refresh if
+    // the token is expired. Catch network failures so an offline/flaky refresh
+    // doesn't become an unhandled Promise rejection in the console.
+    supabase.auth.getSession()
+      .then(({ data }) => { setUser(data.session?.user ?? null) })
+      .catch(() => { /* transient network error — session stays null */ })
+      .finally(() => setLoading(false))
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_, session) => {
       setUser(session?.user ?? null)
