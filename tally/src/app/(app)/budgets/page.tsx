@@ -74,7 +74,7 @@ export default function BudgetsPage() {
       rollover_enabled: budgetRollover,
       rollover_balance: 0,
       last_rollover_month: null,
-      start_date: budgetType === 'temporary' ? budgetStart : format(now, 'yyyy-MM-dd'),
+      start_date: budgetType === 'temporary' ? (budgetStart || format(now, 'yyyy-MM-dd')) : format(now, 'yyyy-MM-dd'),
       end_date: budgetType === 'temporary' ? budgetEnd || null : null,
       group_id: null,
     })

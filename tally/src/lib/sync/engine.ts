@@ -19,6 +19,18 @@ type SyncableTable = typeof SYNCABLE_TABLES[number]
 const MAX_ATTEMPTS = 5
 const PAGE_SIZE = 500
 
+// Convert empty-string values to null for date-typed fields before pushing to
+// Postgres. Date columns reject "" with "invalid input syntax for type date".
+// Scoped to keys named 'date' or ending in '_date' only — avoids nulling text
+// fields like description that legitimately store empty strings.
+function sanitizeDateFields(payload: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {}
+  for (const [k, v] of Object.entries(payload)) {
+    out[k] = (v === '' && (k === 'date' || k.endsWith('_date'))) ? null : v
+  }
+  return out
+}
+
 export class SyncEngine {
   private _supabase: ReturnType<typeof createClient> | null = null
   private get supabase() {
@@ -33,8 +45,24 @@ export class SyncEngine {
     this.isPushing = true
 
     try {
-      const queue = await db.sync_queue.orderBy('created_at').toArray()
-      // Skip items that have exceeded the retry limit
+      // One-time rescue: items that exhausted MAX_ATTEMPTS before the FK-order,
+      // RLS, amount-check, and date-sanitize fixes were deployed are permanently
+      // skipped. Run this once per device to give them a clean retry.
+      const RESET_KEY = 'sync_queue_reset_v2'
+      if (typeof localStorage !== 'undefined' && !localStorage.getItem(RESET_KEY)) {
+        const stuck = await db.sync_queue.filter(item => item.attempts >= MAX_ATTEMPTS).toArray()
+        for (const item of stuck) {
+          await db.sync_queue.update(item.id!, { attempts: 0, last_error: null })
+        }
+        localStorage.setItem(RESET_KEY, '1')
+      }
+
+      // Order by auto-increment id, not created_at — multiple items created within
+      // the same millisecond share an identical created_at, making that sort order
+      // undefined. The FK chain (transaction → group_expense → splits) must be
+      // pushed in insertion order, which ++id guarantees.
+      const queue = await db.sync_queue.orderBy('id').toArray()
+
       const eligible = queue.filter(item => item.attempts < MAX_ATTEMPTS)
 
       for (const item of eligible) {
@@ -44,8 +72,22 @@ export class SyncEngine {
               .from(item.table_name)
               .update({ deleted_at: new Date().toISOString() })
               .eq('id', item.record_id)
+          } else if (item.operation === 'update') {
+            // Use .update() not .upsert() for cross-user rows (e.g. a group
+            // member marking someone else's split as settled). upsert compiles
+            // to INSERT … ON CONFLICT DO UPDATE which evaluates INSERT-path RLS
+            // first — failing when auth.uid() ≠ row.user_id. A plain .update()
+            // only evaluates UPDATE policies (splits_self_settle, etc.).
+            const payload = sanitizeDateFields(JSON.parse(item.payload))
+            const { error } = await this.supabase
+              .from(item.table_name)
+              .update(payload)
+              .eq('id', item.record_id)
+            if (error) throw new Error(error.message)
           } else {
-            const payload = JSON.parse(item.payload)
+            // insert — upsert is safe here: the pushing user created the row,
+            // so user_id == auth.uid() and the creator policy allows INSERT.
+            const payload = sanitizeDateFields(JSON.parse(item.payload))
             const { error } = await this.supabase
               .from(item.table_name)
               .upsert(payload, { onConflict: 'id' })
@@ -54,6 +96,7 @@ export class SyncEngine {
 
           await db.sync_queue.delete(item.id!)
         } catch (err) {
+          console.error('[sync:push] failed', item.table_name, String(err))
           await db.sync_queue.update(item.id!, {
             attempts: item.attempts + 1,
             last_error: String(err),
@@ -70,8 +113,17 @@ export class SyncEngine {
     this.isPulling = true
 
     try {
-      const { data: { user } } = await this.supabase.auth.getUser()
-      if (!user) return
+      // getSession may make a network call to refresh an expired token.
+      // Treat fetch failures as transient offline — skip this pull cycle rather
+      // than throwing and setting the SyncProvider status to 'error'.
+      let session: Awaited<ReturnType<typeof this.supabase.auth.getSession>>['data']['session']
+      try {
+        const { data } = await this.supabase.auth.getSession()
+        session = data.session
+      } catch {
+        return
+      }
+      if (!session?.user) return
 
       for (const tableName of SYNCABLE_TABLES) {
         const watermark = await db.watermarks.get(tableName)
@@ -80,6 +132,13 @@ export class SyncEngine {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const table = (db as any)[tableName]
         let from = 0
+        let tableError = false
+        // Track the highest server-side updated_at seen so we advance the
+        // watermark to server time, not client time. Using client time as the
+        // watermark causes permanent misses when the server clock is behind the
+        // client: rows with updated_at between serverNow and clientNow are
+        // skipped on every subsequent pull.
+        let maxServerUpdatedAt: string | null = null
 
         while (true) {
           const { data, error } = await this.supabase
@@ -89,15 +148,19 @@ export class SyncEngine {
             .order('updated_at', { ascending: true })
             .range(from, from + PAGE_SIZE - 1)
 
-          if (error || !data || data.length === 0) break
+          if (error) { tableError = true; break }
+          if (!data || data.length === 0) break
 
           for (const row of data) {
             const local = await table.get(row.id)
             if (!local) {
               // Don't resurrect rows the server has already soft-deleted
-              if (!row.deleted_at) await table.add(row)
+              if (!row.deleted_at) await table.put(row)
             } else if (row.updated_at > local.updated_at) {
               await table.put(row)
+            }
+            if (!maxServerUpdatedAt || row.updated_at > maxServerUpdatedAt) {
+              maxServerUpdatedAt = row.updated_at
             }
           }
 
@@ -105,10 +168,15 @@ export class SyncEngine {
           from += PAGE_SIZE
         }
 
-        await db.watermarks.put({
-          table_name: tableName,
-          last_pulled_at: new Date().toISOString(),
-        })
+        // Only advance the watermark when the pull succeeded AND we actually
+        // received rows. Using the max server updated_at (not client time)
+        // prevents clock-skew gaps on the next pull.
+        if (!tableError && maxServerUpdatedAt) {
+          await db.watermarks.put({
+            table_name: tableName,
+            last_pulled_at: maxServerUpdatedAt,
+          })
+        }
       }
     } finally {
       this.isPulling = false

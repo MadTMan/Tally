@@ -1,14 +1,16 @@
 'use client'
-import { useState, Suspense, useEffect } from 'react'
+import { useState, useMemo, Suspense, useEffect } from 'react'
 import { useParams, useRouter } from 'next/navigation'
-import { X, Copy, Check, ArrowLeft, ChevronRight } from 'lucide-react'
+import { X, Copy, Check, ArrowLeft, ChevronRight, Pencil, Trash2 } from 'lucide-react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { format, parseISO, addDays } from 'date-fns'
 import { useUser } from '@/hooks/useUser'
 import { useAccounts } from '@/hooks/useAccounts'
 import {
   useGroupMembers, useGroupExpenses, useGroupExpenseSplitsForGroup,
-  createGroupExpense, updateGroupMember, settleGroupSplit, computeGroupBalances,
+  createGroupExpense, updateGroupExpense, softDeleteGroupExpense,
+  updateGroupMember, settleGroupSplit, computeGroupBalances,
+  settleSplits, undoAuditEntry, useGroupActivity,
 } from '@/hooks/useGroups'
 import { CategoryPicker } from '@/components/categories/CategoryPicker'
 import { minimizeDebts } from '@/lib/utils/groupSettlement'
@@ -17,9 +19,39 @@ import { db } from '@/lib/db'
 import { nanoid } from 'nanoid'
 import { toast } from 'sonner'
 import { evaluateMath } from '@/lib/math'
-import type { GroupExpense, GroupExpenseSplit, GroupMembership, SplitMethod } from '@/types'
+import type { GroupExpense, GroupExpenseSplit, GroupMembership, SplitMethod, AuditLog } from '@/types'
 
-type Tab = 'expenses' | 'members' | 'settle'
+type Tab = 'expenses' | 'members' | 'settle' | 'activity'
+
+function describeAuditEntry(entry: AuditLog): string {
+  const snap = entry.after_snapshot ?? entry.before_snapshot
+  switch (entry.entity) {
+    case 'groups':
+      return entry.action === 'create'
+        ? `Group "${(snap?.name as string) ?? ''}" created`
+        : entry.action === 'delete'
+        ? `Group "${(entry.before_snapshot?.name as string) ?? ''}" deleted`
+        : `Group "${(snap?.name as string) ?? ''}" updated`
+    case 'group_memberships':
+      return entry.action === 'create'
+        ? `Member "${(snap?.display_name as string) ?? ''}" added`
+        : entry.action === 'delete'
+        ? `Member "${(entry.before_snapshot?.display_name as string) ?? ''}" removed`
+        : `Member "${(snap?.display_name as string) ?? ''}" updated`
+    case 'group_expenses':
+      return entry.action === 'create'
+        ? `Expense "${(snap?.description as string) ?? ''}" added (${(snap?.total_amount as number)?.toLocaleString() ?? ''})`
+        : entry.action === 'delete'
+        ? `Expense "${(entry.before_snapshot?.description as string) ?? ''}" deleted`
+        : `Expense "${(snap?.description as string) ?? ''}" updated`
+    case 'group_expense_splits':
+      return entry.action === 'update' && entry.after_snapshot?.is_settled
+        ? `Split of ${(entry.after_snapshot?.amount as number)?.toLocaleString() ?? ''} marked settled`
+        : `Split updated`
+    default:
+      return `${entry.entity.replace('group_', '').replace('_', ' ')} ${entry.action}`
+  }
+}
 
 const PURPOSE_LABELS: Record<string, string> = {
   trip: 'Trip', household: 'Household', event: 'Event', other: 'Other',
@@ -55,8 +87,10 @@ function GroupDetailContent() {
   // Tabs
   const [tab, setTab] = useState<Tab>('expenses')
 
-  // ── Add expense modal ──────────────────────────────────────────────────────
+  // ── Add / Edit expense modal ──────────────────────────────────────────────
   const [showAddExpense, setShowAddExpense] = useState(false)
+  const [editingExpense, setEditingExpense] = useState<GroupExpense | null>(null)
+  const [confirmDeleteExpense, setConfirmDeleteExpense] = useState<GroupExpense | null>(null)
   const [expDesc, setExpDesc] = useState('')
   const [expAmount, setExpAmount] = useState('')
   const [expDate, setExpDate] = useState(format(new Date(), 'yyyy-MM-dd'))
@@ -68,10 +102,17 @@ function GroupDetailContent() {
   const [expCategoryId, setExpCategoryId] = useState<string | null>(null)
   const [savingExpense, setSavingExpense] = useState(false)
 
-  // Settle split modal
+  // Settle split modal (per-expense from Expenses tab)
   const [settlingSpilt, setSettlingSplit] = useState<GroupExpenseSplit | null>(null)
+
+  // Aggregate settle modal (from Settle Up tab)
+  type SettleTarget = { splitIds: string[]; amount: number; counterpartyName: string; direction: 'pay' | 'receive' }
+  const [settleTarget, setSettleTarget] = useState<SettleTarget | null>(null)
   const [settleAccountId, setSettleAccountId] = useState('')
   const [settlingSaving, setSettlingSaving] = useState(false)
+
+  // Activity tab
+  const [undoingEntry, setUndoingEntry] = useState<string | null>(null)
 
   // Invite modal
   const [showInvite, setShowInvite] = useState(false)
@@ -82,21 +123,62 @@ function GroupDetailContent() {
   // Deactivate member confirmation
   const [confirmDeactivate, setConfirmDeactivate] = useState<GroupMembership | null>(null)
 
-  // Init defaults when add expense modal opens
+  // Init defaults when add-expense modal opens (skip when in edit mode)
   useEffect(() => {
-    if (showAddExpense && members) {
+    if (showAddExpense && !editingExpense && members) {
       const activeIds = members.filter(m => m.status === 'active').map(m => m.member_user_id)
       setExpSelectedMembers(activeIds)
       setExpPaidBy(userId)
       setExpAccountId(wallets[0]?.id ?? '')
       setExpSplitMethod('equal')
       setExpPerMember({})
+      setExpDesc('')
+      setExpAmount('')
+      setExpDate(format(new Date(), 'yyyy-MM-dd'))
+      setExpCategoryId(null)
     }
   }, [showAddExpense]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => {
-    if (settlingSpilt) setSettleAccountId(wallets[0]?.id ?? '')
-  }, [settlingSpilt]) // eslint-disable-line react-hooks/exhaustive-deps
+  const groupActivity = useGroupActivity(groupId, userId)
+
+  // Computed settlement rows for Settle Up tab
+  const youOweRows = useMemo(() => {
+    if (!allSplits || !expenses) return []
+    const mySplits = allSplits.filter(s =>
+      s.member_user_id === userId && !s.is_settled && s.deleted_at === null)
+    const byPayer: Record<string, { splitIds: string[]; amount: number }> = {}
+    for (const split of mySplits) {
+      const exp = expenses.find(e => e.id === split.group_expense_id)
+      if (!exp || exp.paid_by_user_id === userId) continue
+      const pid = exp.paid_by_user_id
+      if (!byPayer[pid]) byPayer[pid] = { splitIds: [], amount: 0 }
+      byPayer[pid].splitIds.push(split.id)
+      byPayer[pid].amount += split.amount
+    }
+    return Object.entries(byPayer).map(([payerId, d]) => ({
+      payerId,
+      splitIds: d.splitIds,
+      amount: parseFloat(d.amount.toFixed(2)),
+    }))
+  }, [allSplits, expenses, userId])
+
+  const youAreOwedRows = useMemo(() => {
+    if (!allSplits || !expenses) return []
+    const myExpIds = new Set(expenses.filter(e => e.paid_by_user_id === userId).map(e => e.id))
+    const byMember: Record<string, { splitIds: string[]; amount: number }> = {}
+    for (const split of allSplits) {
+      if (!myExpIds.has(split.group_expense_id) || split.member_user_id === userId || split.is_settled || split.deleted_at !== null) continue
+      const mid = split.member_user_id
+      if (!byMember[mid]) byMember[mid] = { splitIds: [], amount: 0 }
+      byMember[mid].splitIds.push(split.id)
+      byMember[mid].amount += split.amount
+    }
+    return Object.entries(byMember).map(([memberId, d]) => ({
+      memberId,
+      splitIds: d.splitIds,
+      amount: parseFloat(d.amount.toFixed(2)),
+    }))
+  }, [allSplits, expenses, userId])
 
   if (!group) {
     return (
@@ -137,7 +219,47 @@ function GroupDetailContent() {
     ) ?? null
   }
 
-  // ── Expense creation ───────────────────────────────────────────────────────
+  // Helper: check if expense has non-payer settled splits (blocks edit/delete)
+  function hasSettledNonPayerSplits(exp: GroupExpense): boolean {
+    if (!allSplits) return false
+    return allSplits.some(
+      s => s.group_expense_id === exp.id &&
+        s.member_user_id !== exp.paid_by_user_id &&
+        s.is_settled &&
+        s.deleted_at === null
+    )
+  }
+
+  // Open expense modal in edit mode
+  async function openEditExpense(exp: GroupExpense) {
+    const tx = await db.transactions.get(exp.transaction_id)
+    setEditingExpense(exp)
+    setExpDesc(exp.description)
+    setExpAmount(exp.total_amount.toString())
+    setExpDate(tx?.date ?? format(new Date(), 'yyyy-MM-dd'))
+    setExpPaidBy(exp.paid_by_user_id)
+    setExpSplitMethod(exp.split_method)
+    setExpAccountId(tx?.account_id ?? wallets[0]?.id ?? '')
+    setExpCategoryId(tx?.category_id ?? null)
+
+    // Pre-fill per-member splits from allSplits
+    const expSplits = (allSplits ?? []).filter(s => s.group_expense_id === exp.id && s.deleted_at === null)
+    setExpSelectedMembers(expSplits.map(s => s.member_user_id))
+    if (exp.split_method !== 'equal') {
+      const perMember: Record<string, string> = {}
+      for (const s of expSplits) {
+        perMember[s.member_user_id] = exp.split_method === 'exact'
+          ? s.amount.toString()
+          : (s.share_value ?? s.amount).toString()
+      }
+      setExpPerMember(perMember)
+    } else {
+      setExpPerMember({})
+    }
+    setShowAddExpense(true)
+  }
+
+  // ── Expense create / update ────────────────────────────────────────────────
   async function handleAddExpense() {
     const total = evaluateMath(expAmount) ?? 0
     if (!expDesc.trim() || total <= 0 || expSelectedMembers.length === 0 || !expAccountId) return
@@ -155,30 +277,55 @@ function GroupDetailContent() {
     })
 
     try {
-      await createGroupExpense({
-        user_id: userId,
-        group_id: groupId,
-        paid_by_user_id: expPaidBy,
-        split_method: expSplitMethod,
-        total_amount: total,
-        description: expDesc.trim(),
-        account_id: expAccountId,
-        category_id: expCategoryId,
-        budget_id: null,
-        date: expDate,
-        time: null,
-        note: null,
-        participants,
-      })
-      toast('Group expense added')
+      if (editingExpense) {
+        await updateGroupExpense({
+          expense_id: editingExpense.id,
+          user_id: userId,
+          paid_by_user_id: expPaidBy,
+          split_method: expSplitMethod,
+          total_amount: total,
+          description: expDesc.trim(),
+          account_id: expAccountId,
+          category_id: expCategoryId,
+          date: expDate,
+          participants,
+        })
+        toast('Expense updated')
+      } else {
+        await createGroupExpense({
+          user_id: userId,
+          group_id: groupId,
+          paid_by_user_id: expPaidBy,
+          split_method: expSplitMethod,
+          total_amount: total,
+          description: expDesc.trim(),
+          account_id: expAccountId,
+          category_id: expCategoryId,
+          budget_id: null,
+          date: expDate,
+          time: null,
+          note: null,
+          participants,
+        })
+        toast('Group expense added')
+      }
       setShowAddExpense(false)
-      setExpDesc('')
-      setExpAmount('')
-      setExpPerMember({})
-    } catch {
-      toast.error('Failed to save expense')
+      setEditingExpense(null)
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Failed to save expense')
     }
     setSavingExpense(false)
+  }
+
+  // ── Expense delete ─────────────────────────────────────────────────────────
+  async function handleDeleteExpense(exp: GroupExpense) {
+    try {
+      await softDeleteGroupExpense(exp.id, userId)
+      toast('Expense deleted')
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Failed to delete expense')
+    }
+    setConfirmDeleteExpense(null)
   }
 
   function toggleMember(mid: string) {
@@ -187,18 +334,51 @@ function GroupDetailContent() {
     )
   }
 
-  // ── Settlement ─────────────────────────────────────────────────────────────
-  async function handleSettle() {
+  // ── Per-expense settlement (Expenses tab Mark paid) ────────────────────────
+  async function handleMarkPaid() {
     if (!settlingSpilt || !settleAccountId) return
     setSettlingSaving(true)
     try {
       await settleGroupSplit({ split_id: settlingSpilt.id, account_id: settleAccountId, user_id: userId })
       toast('Share marked as paid')
       setSettlingSplit(null)
+      setSettleAccountId('')
     } catch {
       toast.error('Failed to settle')
     }
     setSettlingSaving(false)
+  }
+
+  // ── Aggregate settlement (Settle Up tab) ───────────────────────────────────
+  async function handleSettle() {
+    if (!settleTarget) return
+    setSettlingSaving(true)
+    try {
+      await settleSplits({
+        split_ids: settleTarget.splitIds,
+        user_id: userId,
+        account_id: settleAccountId || null,
+        direction: settleTarget.direction,
+      })
+      toast(settleTarget.direction === 'pay' ? 'Settlement recorded' : 'Receipt recorded')
+      setSettleTarget(null)
+      setSettleAccountId('')
+    } catch {
+      toast.error('Failed to settle')
+    }
+    setSettlingSaving(false)
+  }
+
+  // ── Activity undo ──────────────────────────────────────────────────────────
+  async function handleUndo(entry: AuditLog) {
+    setUndoingEntry(entry.id)
+    try {
+      await undoAuditEntry(entry, userId)
+      toast('Change undone')
+    } catch {
+      toast.error('Failed to undo')
+    }
+    setUndoingEntry(null)
   }
 
   // ── Invite ─────────────────────────────────────────────────────────────────
@@ -311,9 +491,9 @@ function GroupDetailContent() {
       {/* Tabs */}
       <div style={{ marginBottom: 16 }}>
         <div className="seg">
-          {(['expenses', 'members', 'settle'] as Tab[]).map(t => (
+          {(['expenses', 'members', 'settle', 'activity'] as Tab[]).map(t => (
             <button key={t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>
-              {t === 'expenses' ? 'Expenses' : t === 'members' ? 'Members' : 'Settle Up'}
+              {t === 'expenses' ? 'Expenses' : t === 'members' ? 'Members' : t === 'settle' ? 'Settle Up' : 'Activity'}
             </button>
           ))}
         </div>
@@ -337,11 +517,12 @@ function GroupDetailContent() {
                   <tr>
                     <th>Description</th>
                     <th>Paid by</th>
+                    <th>Added by</th>
                     <th style={{ width: 90 }}>Split</th>
                     <th style={{ width: 100 }}>Date</th>
                     <th className="tbl-amount">Total</th>
                     <th className="tbl-amount">Your share</th>
-                    <th style={{ width: 90 }} />
+                    <th style={{ width: 1 }} />
                   </tr>
                 </thead>
                 <tbody>
@@ -351,10 +532,13 @@ function GroupDetailContent() {
                       s => s.group_expense_id === exp.id && s.member_user_id === userId && s.is_settled
                     )
                     const shareAmt = mySplit?.amount ?? mySettledSplit?.amount ?? null
+                    const canManage = exp.user_id === userId || isAdmin
+                    const blocked = hasSettledNonPayerSplits(exp)
                     return (
                       <tr key={exp.id}>
                         <td style={{ fontWeight: 500 }}>{exp.description || '—'}</td>
                         <td style={{ fontSize: 12.5, color: 'var(--muted)' }}>{memberName(exp.paid_by_user_id)}</td>
+                        <td style={{ fontSize: 12.5, color: 'var(--muted)' }}>{memberName(exp.user_id)}</td>
                         <td>
                           <span className="tag" style={{ fontSize: 10 }}>{SPLIT_METHOD_LABELS[exp.split_method]}</span>
                         </td>
@@ -375,14 +559,38 @@ function GroupDetailContent() {
                           )}
                         </td>
                         <td>
-                          {mySplit && exp.paid_by_user_id !== userId && (
-                            <button
-                              className="btn btn-ghost"
-                              style={{ fontSize: 11, padding: '3px 8px' }}
-                              onClick={() => setSettlingSplit(mySplit)}>
-                              Mark paid
-                            </button>
-                          )}
+                          <div style={{ display: 'flex', gap: 4, alignItems: 'center', justifyContent: 'flex-end' }}>
+                            {mySplit && exp.paid_by_user_id !== userId && (
+                              <button
+                                className="btn btn-ghost"
+                                style={{ fontSize: 11, padding: '3px 8px' }}
+                                onClick={() => setSettlingSplit(mySplit)}>
+                                Mark paid
+                              </button>
+                            )}
+                            {canManage && (
+                              <button
+                                className="btn btn-ghost btn-icon"
+                                title={blocked ? 'Cannot edit: settlements exist' : 'Edit'}
+                                aria-label="Edit expense"
+                                disabled={blocked}
+                                style={{ opacity: blocked ? 0.35 : 1 }}
+                                onClick={() => openEditExpense(exp)}>
+                                <Pencil size={13} />
+                              </button>
+                            )}
+                            {canManage && (
+                              <button
+                                className="btn btn-ghost btn-icon"
+                                title={blocked ? 'Cannot delete: settlements exist' : 'Delete'}
+                                aria-label="Delete expense"
+                                disabled={blocked}
+                                style={{ color: blocked ? undefined : 'var(--neg)', opacity: blocked ? 0.35 : 1 }}
+                                onClick={() => setConfirmDeleteExpense(exp)}>
+                                <Trash2 size={13} />
+                              </button>
+                            )}
+                          </div>
                         </td>
                       </tr>
                     )
@@ -475,54 +683,149 @@ function GroupDetailContent() {
 
       {/* ── Settle Up tab ────────────────────────────────────────────────────── */}
       {tab === 'settle' && (
-        <div>
-          {Object.values(balances).every(v => Math.abs(v) < 0.01) ? (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          {youOweRows.length === 0 && youAreOwedRows.length === 0 ? (
             <div className="surface">
               <div className="empty" style={{ padding: '40px 24px' }}>
                 <div className="empty-glyph" />
                 <p style={{ fontSize: 13.5, marginBottom: 4 }}>All settled!</p>
-                <p style={{ fontSize: 12.5, color: 'var(--muted-2)' }}>No outstanding balances in this group.</p>
+                <p style={{ fontSize: 12.5, color: 'var(--muted-2)' }}>No outstanding balances for you in this group.</p>
               </div>
             </div>
           ) : (
-            <>
-              <div className="surface surface-pad" style={{ marginBottom: 16 }}>
-                <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 12 }}>
-                  Suggested settlement — simplest way to clear all debts
+            <div className="surface">
+              {youOweRows.map(row => (
+                <div key={row.payerId} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 16px', borderBottom: '1px solid var(--line)', fontSize: 13 }}>
+                  <span style={{ flex: 1 }}>
+                    You owe <strong>{memberName(row.payerId)}</strong>
+                  </span>
+                  <span className="amt neg" style={{ fontFamily: 'var(--font-geist-mono)', fontWeight: 500 }}>
+                    {row.amount.toLocaleString()} <span style={{ fontSize: 10, opacity: 0.7 }}>{currency}</span>
+                  </span>
+                  <button
+                    className="btn btn-primary"
+                    style={{ fontSize: 11, padding: '3px 10px' }}
+                    onClick={() => { setSettleTarget({ splitIds: row.splitIds, amount: row.amount, counterpartyName: memberName(row.payerId), direction: 'pay' }); setSettleAccountId('') }}>
+                    Settle
+                  </button>
                 </div>
-                {settlementPlan.map((s, i) => (
-                  <div key={i} style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 10,
-                    padding: '10px 0',
-                    borderBottom: i < settlementPlan.length - 1 ? '1px solid var(--line)' : 'none',
-                    fontSize: 13,
-                  }}>
-                    <span style={{ fontWeight: 500 }}>{memberName(s.from_user_id)}</span>
-                    <ChevronRight size={14} style={{ color: 'var(--muted)', flexShrink: 0 }} />
-                    <span style={{ fontWeight: 500 }}>{memberName(s.to_user_id)}</span>
-                    <span style={{ marginLeft: 'auto', fontFamily: 'var(--font-geist-mono)', fontWeight: 500 }}>
-                      {s.amount.toLocaleString()} {currency}
-                    </span>
-                  </div>
-                ))}
+              ))}
+              {youAreOwedRows.map(row => (
+                <div key={row.memberId} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 16px', borderBottom: '1px solid var(--line)', fontSize: 13 }}>
+                  <span style={{ flex: 1 }}>
+                    <strong>{memberName(row.memberId)}</strong> owes you
+                  </span>
+                  <span className="amt pos" style={{ fontFamily: 'var(--font-geist-mono)', fontWeight: 500 }}>
+                    {row.amount.toLocaleString()} <span style={{ fontSize: 10, opacity: 0.7 }}>{currency}</span>
+                  </span>
+                  <button
+                    className="btn"
+                    style={{ fontSize: 11, padding: '3px 10px' }}
+                    onClick={() => { setSettleTarget({ splitIds: row.splitIds, amount: row.amount, counterpartyName: memberName(row.memberId), direction: 'receive' }); setSettleAccountId('') }}>
+                    Received
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* Suggested settlement reference panel */}
+          {settlementPlan.length > 0 && (
+            <div className="surface surface-pad">
+              <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 12 }}>
+                Suggested settlement — simplest way to clear all group debts
               </div>
-              <div className="surface surface-pad" style={{ background: 'var(--surface-2)', fontSize: 12.5, color: 'var(--muted)' }}>
-                To mark expenses as paid, go to the <strong>Expenses</strong> tab and tap <em>Mark paid</em> on your share of each expense.
+              {settlementPlan.map((s, i) => (
+                <div key={i} style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 10,
+                  padding: '10px 0',
+                  borderBottom: i < settlementPlan.length - 1 ? '1px solid var(--line)' : 'none',
+                  fontSize: 13,
+                }}>
+                  <span style={{ fontWeight: 500 }}>{memberName(s.from_user_id)}</span>
+                  <ChevronRight size={14} style={{ color: 'var(--muted)', flexShrink: 0 }} />
+                  <span style={{ fontWeight: 500 }}>{memberName(s.to_user_id)}</span>
+                  <span style={{ marginLeft: 'auto', fontFamily: 'var(--font-geist-mono)', fontWeight: 500 }}>
+                    {s.amount.toLocaleString()} {currency}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ── Activity tab ─────────────────────────────────────────────────────── */}
+      {tab === 'activity' && (
+        <div>
+          {(!groupActivity || groupActivity.length === 0) ? (
+            <div className="surface">
+              <div className="empty" style={{ padding: '40px 24px' }}>
+                <div className="empty-glyph" />
+                <p style={{ fontSize: 13.5, marginBottom: 4 }}>No activity yet</p>
+                <p style={{ fontSize: 12.5, color: 'var(--muted-2)' }}>Actions on this group will appear here.</p>
               </div>
-            </>
+            </div>
+          ) : (
+            <div className="surface">
+              <table className="tbl">
+                <thead>
+                  <tr>
+                    <th style={{ width: 130 }}>When</th>
+                    <th style={{ width: 70 }}>Action</th>
+                    <th style={{ width: 110 }}>Entity</th>
+                    <th>Description</th>
+                    <th style={{ width: 70 }} />
+                  </tr>
+                </thead>
+                <tbody>
+                  {(groupActivity ?? []).map(entry => (
+                    <tr key={entry.id}>
+                      <td style={{ fontSize: 12, color: 'var(--muted)' }}>
+                        {format(parseISO(entry.created_at), 'MMM d, h:mm a')}
+                      </td>
+                      <td>
+                        <span
+                          className="tag"
+                          style={{
+                            fontSize: 10,
+                            background: entry.action === 'delete' ? 'var(--neg-bg)' : entry.action === 'create' ? 'var(--pos-bg)' : undefined,
+                            color: entry.action === 'delete' ? 'var(--neg)' : entry.action === 'create' ? 'var(--pos)' : undefined,
+                          }}>
+                          {entry.action}
+                        </span>
+                      </td>
+                      <td style={{ fontSize: 12, color: 'var(--muted)' }}>
+                        {entry.entity.replace('group_', '').replace(/_/g, ' ')}
+                      </td>
+                      <td style={{ fontSize: 12.5 }}>{describeAuditEntry(entry)}</td>
+                      <td>
+                        <button
+                          className="btn btn-ghost"
+                          style={{ fontSize: 11, padding: '2px 8px' }}
+                          disabled={undoingEntry === entry.id}
+                          onClick={() => handleUndo(entry)}>
+                          {undoingEntry === entry.id ? '…' : 'Undo'}
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </div>
       )}
 
       {/* ── Add Group Expense modal ─────────────────────────────────────────── */}
       {showAddExpense && (
-        <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) setShowAddExpense(false) }}>
+        <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) { setShowAddExpense(false); setEditingExpense(null) } }}>
           <div className="modal modal-wide" style={{ maxHeight: '90vh', overflowY: 'auto' }}>
             <div className="modal-head">
-              <span className="modal-title">Add group expense</span>
-              <button onClick={() => setShowAddExpense(false)} style={{ color: 'var(--muted)', display: 'flex' }}><X size={14} /></button>
+              <span className="modal-title">{editingExpense ? 'Edit expense' : 'Add group expense'}</span>
+              <button onClick={() => { setShowAddExpense(false); setEditingExpense(null) }} style={{ color: 'var(--muted)', display: 'flex' }}><X size={14} /></button>
             </div>
             <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
               <div className="field">
@@ -619,25 +922,51 @@ function GroupDetailContent() {
               </div>
             </div>
             <div className="modal-foot">
-              <button className="btn btn-ghost" onClick={() => setShowAddExpense(false)}>Cancel</button>
+              <button className="btn btn-ghost" onClick={() => { setShowAddExpense(false); setEditingExpense(null) }}>Cancel</button>
               <button
                 className="btn btn-primary"
                 onClick={handleAddExpense}
                 disabled={!expDesc.trim() || !expAmount || (evaluateMath(expAmount) ?? 0) <= 0 || expSelectedMembers.length === 0 || !expAccountId || savingExpense}>
-                {savingExpense ? 'Saving…' : 'Add expense'}
+                {savingExpense ? 'Saving…' : editingExpense ? 'Save changes' : 'Add expense'}
               </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* ── Mark paid modal ─────────────────────────────────────────────────── */}
+      {/* ── Delete expense confirm modal ─────────────────────────────────────── */}
+      {confirmDeleteExpense && (
+        <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) setConfirmDeleteExpense(null) }}>
+          <div className="modal" style={{ width: 360 }}>
+            <div className="modal-head">
+              <span className="modal-title">Delete expense?</span>
+              <button onClick={() => setConfirmDeleteExpense(null)} style={{ color: 'var(--muted)', display: 'flex' }}><X size={14} /></button>
+            </div>
+            <div className="modal-body">
+              <p style={{ fontSize: 13, color: 'var(--muted)' }}>
+                Delete <strong>{confirmDeleteExpense.description || 'this expense'}</strong>? All unsettled splits will be removed and the payer&apos;s transaction reversed.
+              </p>
+            </div>
+            <div className="modal-foot">
+              <button className="btn btn-ghost" onClick={() => setConfirmDeleteExpense(null)}>Cancel</button>
+              <button
+                className="btn btn-primary"
+                style={{ background: 'var(--neg)', borderColor: 'var(--neg)' }}
+                onClick={() => handleDeleteExpense(confirmDeleteExpense)}>
+                Delete
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── Mark paid modal (per-expense from Expenses tab) ─────────────────── */}
       {settlingSpilt && (
-        <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) setSettlingSplit(null) }}>
+        <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) { setSettlingSplit(null); setSettleAccountId('') } }}>
           <div className="modal" style={{ width: 380 }}>
             <div className="modal-head">
               <span className="modal-title">Mark share as paid</span>
-              <button onClick={() => setSettlingSplit(null)} style={{ color: 'var(--muted)', display: 'flex' }}><X size={14} /></button>
+              <button onClick={() => { setSettlingSplit(null); setSettleAccountId('') }} style={{ color: 'var(--muted)', display: 'flex' }}><X size={14} /></button>
             </div>
             <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
               <div style={{ padding: '12px 16px', background: 'var(--surface-2)', borderRadius: 'var(--r-md)', fontSize: 13, color: 'var(--muted)' }}>
@@ -652,9 +981,51 @@ function GroupDetailContent() {
               </div>
             </div>
             <div className="modal-foot">
-              <button className="btn btn-ghost" onClick={() => setSettlingSplit(null)}>Cancel</button>
-              <button className="btn btn-primary" onClick={handleSettle} disabled={!settleAccountId || settlingSaving}>
+              <button className="btn btn-ghost" onClick={() => { setSettlingSplit(null); setSettleAccountId('') }}>Cancel</button>
+              <button className="btn btn-primary" onClick={handleMarkPaid} disabled={!settleAccountId || settlingSaving}>
                 {settlingSaving ? 'Saving…' : 'Confirm payment'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── Aggregate Settle / Received modal (Settle Up tab) ───────────────── */}
+      {settleTarget && (
+        <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) { setSettleTarget(null); setSettleAccountId('') } }}>
+          <div className="modal" style={{ width: 380 }}>
+            <div className="modal-head">
+              <span className="modal-title">
+                {settleTarget.direction === 'pay'
+                  ? `Settle with ${settleTarget.counterpartyName}`
+                  : `Received from ${settleTarget.counterpartyName}`}
+              </span>
+              <button onClick={() => { setSettleTarget(null); setSettleAccountId('') }} style={{ color: 'var(--muted)', display: 'flex' }}><X size={14} /></button>
+            </div>
+            <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+              <div style={{ padding: '12px 16px', background: 'var(--surface-2)', borderRadius: 'var(--r-md)', fontSize: 13, color: 'var(--muted)' }}>
+                {settleTarget.direction === 'pay'
+                  ? <>Recording payment of <strong>{settleTarget.amount.toLocaleString()} {currency}</strong> to {settleTarget.counterpartyName}</>
+                  : <>Recording receipt of <strong>{settleTarget.amount.toLocaleString()} {currency}</strong> from {settleTarget.counterpartyName}</>}
+              </div>
+              <div className="field">
+                <label className="field-label">
+                  {settleTarget.direction === 'pay' ? 'Deduct from account' : 'Add to account'}
+                  <span style={{ color: 'var(--muted-2)', fontWeight: 400, marginLeft: 4 }}>(optional)</span>
+                </label>
+                <select className="select-field" value={settleAccountId} onChange={e => setSettleAccountId(e.target.value)}>
+                  <option value="">No account — just mark settled</option>
+                  {wallets.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}
+                </select>
+              </div>
+            </div>
+            <div className="modal-foot">
+              <button className="btn btn-ghost" onClick={() => { setSettleTarget(null); setSettleAccountId('') }}>Cancel</button>
+              <button
+                className="btn btn-primary"
+                onClick={handleSettle}
+                disabled={settlingSaving}>
+                {settlingSaving ? 'Saving…' : settleTarget.direction === 'pay' ? 'Confirm settlement' : 'Confirm receipt'}
               </button>
             </div>
           </div>
