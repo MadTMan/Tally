@@ -12,7 +12,7 @@ export interface Category {
   color?: string
 }
 export interface GroupMember {
-  id: string; name: string
+  id: string; name: string; balance: number
 }
 export interface Group {
   id: string; name: string; purpose: string
@@ -70,14 +70,24 @@ const SEED_CATEGORIES: Category[] = [
   { id: 'i3',  name: 'Investment',    icon: '📈', type: 'income',  parentId: null },
 ]
 
+// Member balance convention: 'You' (u1) balance equals the group's overall
+// `balance` (your net position), and every group's member balances sum to zero
+// (each debt nets out against the members who owe it).
 const SEED_GROUPS: Group[] = [
   {
     id: 'g1', name: "Cox's Bazar Trip", purpose: 'trip', balance: 4500,
-    members: [{ id: 'u1', name: 'You' }, { id: 'u2', name: 'Rafiq' }, { id: 'u3', name: 'Sadia' }],
+    members: [
+      { id: 'u1', name: 'You', balance: 4500 },
+      { id: 'u2', name: 'Rafiq', balance: -2250 },
+      { id: 'u3', name: 'Sadia', balance: -2250 },
+    ],
   },
   {
     id: 'g2', name: 'Household', purpose: 'household', balance: -1200,
-    members: [{ id: 'u1', name: 'You' }, { id: 'u4', name: 'Tanvir' }],
+    members: [
+      { id: 'u1', name: 'You', balance: -1200 },
+      { id: 'u4', name: 'Tanvir', balance: 1200 },
+    ],
   },
 ]
 
@@ -97,6 +107,10 @@ const SEED_TRANSACTIONS: Transaction[] = [
   { id: 't13', type: 'expense', amount: 760,    accountId: 'a3', categoryId: 'c2',  groupId: null, note: 'Bus fare',       date: '2026-06-06', time: '08:30' },
   { id: 't14', type: 'expense', amount: 2800,   accountId: 'a1', categoryId: 'c1',  groupId: null, note: 'Family dinner',  date: '2026-06-07', time: '20:00' },
   { id: 't15', type: 'expense', amount: 1500,   accountId: 'a1', categoryId: 'c5',  groupId: null, note: 'Movie tickets',  date: '2026-06-08', time: '19:00' },
+  { id: 't16', type: 'expense', amount: 6000,   accountId: 'a1', categoryId: 'c1a', groupId: 'g1', note: 'Beach BBQ dinner',     date: '2026-05-22', time: '19:30' },
+  { id: 't17', type: 'expense', amount: 3500,   accountId: 'a3', categoryId: 'c2a', groupId: 'g1', note: "Cox's Bazar bus",      date: '2026-05-21', time: '06:00' },
+  { id: 't18', type: 'expense', amount: 4800,   accountId: 'a1', categoryId: 'c1c', groupId: 'g2', note: 'Weekly groceries',     date: '2026-06-09', time: '18:00' },
+  { id: 't19', type: 'expense', amount: 2200,   accountId: 'a4', categoryId: 'c4',  groupId: 'g2', note: 'Shared internet bill', date: '2026-06-08', time: '10:00' },
 ]
 
 const SEED_DEBT_COUNTERPARTIES: DebtCounterparty[] = [

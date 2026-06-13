@@ -24,7 +24,7 @@ screens, that chat can fan out subagents in parallel for the independent pieces.
 | 2 — Categories + Calendar | ✅ completed | `tsc --noEmit` clean + `expo export --platform web` bundled clean. Not interactively tested. |
 | 3 — Debts + Investments | ✅ completed | `tsc --noEmit` clean + `expo export --platform web` bundled clean (1.3MB bundle, 861 modules, no errors). Debt-balance math hand-traced against seed data. Settle up / Log event / add / edit / delete were **not** click-tested. |
 | 4 — Settings + modals | ✅ completed | `tsc --noEmit` clean + `expo export --platform web` bundled clean (1.3MB bundle, no errors). Not interactively tested. |
-| 5 — Groups | ⏳ next up | not started |
+| 5 — Groups | ✅ completed | `tsc --noEmit` clean + `expo export --platform web` bundled clean (1.3MB bundle, no errors). Not interactively tested (no browser/simulator available in this environment). |
 | 6 — Refine Dashboard/Transactions/Wallets/Budgets | pending | not started |
 | 7 — Logo integration | pending | not started |
 
@@ -57,15 +57,26 @@ screens, that chat can fan out subagents in parallel for the independent pieces.
   existing chip pattern) bound to `darkMode`/`toggleDarkMode()` — cosmetic only
   per Decision 1, no other screen re-skins.
 
-## Phase 5 starter context (for the next chat)
+## Phase 5 notes
 
-- `apps/mobile/app/groups/index.tsx` and `apps/mobile/app/groups/[id].tsx` already
-  exist and are functional (not placeholders) — index lists groups, detail shows
-  a bare members list.
-- `store.tsx`'s `Group`/`GroupMember` types need additive changes: per-member
-  `balance` field, plus a few `SEED_TRANSACTIONS` rows with non-null `groupId` so
-  the detail screen has real "recent transactions" data.
-- Before changing `Group`/`GroupMember`/`Transaction.groupId` shapes, search for
-  all existing usages of `group.balance`, `member.id`/`member.name`, and
-  `groupId` to avoid breaking other screens.
-- Full detail: `apps/mobile/docs/phase-5.md`.
+- `GroupMember.balance` was added (additive) and seeded per a documented
+  convention in `store.tsx`: `'You'` (u1) balance equals the group's overall
+  `balance`, and every group's member balances sum to zero. g1: You +4500,
+  Rafiq -2250, Sadia -2250. g2: You -1200, Tanvir +1200.
+- Added 4 `SEED_TRANSACTIONS` rows (`t16`-`t19`, 2 per group) with non-null
+  `groupId`, reusing existing `accountId`/`categoryId` values.
+- `app/groups/[id].tsx` now shows per-member balances (green/red, same convention
+  as elsewhere) and a "RECENT TRANSACTIONS" section filtered by `groupId`, using
+  the `transactions.tsx` row pattern minus the edit/delete action buttons
+  (read-only per Decision 3). `app/groups/index.tsx` needed no changes.
+- Not interactively tested — no browser/simulator available in this environment.
+  `tsc --noEmit` and `expo export --platform web` are clean.
+
+## Phase 6 starter context (for the next chat)
+
+- Phase 6 (Refine Dashboard/Transactions/Wallets/Budgets) is next. Full detail:
+  `apps/mobile/docs/phase-6.md`.
+- Key task: lift `MONTHLY`/`TEMPORARY` budget arrays from
+  `apps/mobile/app/(tabs)/budgets.tsx:6-16` into `store.tsx` as `budgets:
+  Budget[]` so Dashboard's new "Budget pulse" section and the Budgets screen read
+  the same data.

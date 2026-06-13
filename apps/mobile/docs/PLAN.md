@@ -92,7 +92,7 @@ part of the `tally/ → apps/web/` reorg in progress, so these paths are stable.
 | 2 | [phase-2.md](phase-2.md) | ✅ completed |
 | 3 | [phase-3.md](phase-3.md) | ✅ completed |
 | 4 | [phase-4.md](phase-4.md) | ✅ completed |
-| 5 | [phase-5.md](phase-5.md) | ⏳ next up |
+| 5 | [phase-5.md](phase-5.md) | ✅ completed |
 | 6 | [phase-6.md](phase-6.md) | pending |
 | 7 | [phase-7.md](phase-7.md) | pending |
 
