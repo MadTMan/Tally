@@ -7,7 +7,7 @@ import { EnsoIcon } from '../../components/icons/EnsoIcon'
 import { SearchIcon } from '../../components/icons/SearchIcon'
 import { AddTransactionSheet } from '../../components/AddTransactionSheet'
 import { SearchModal } from '../../components/modals/SearchModal'
-import { useStore } from '../../store'
+import { useStore, Budget } from '../../store'
 import { catBgColor, heatColor, segColor, fmtAmt, fmtDate, fmtTime, today, yesterday } from '../../lib/format'
 
 const { bg: BG, card: CARD, text: TEXT, muted: MUTED, green: GREEN, red: RED, line: LINE, divider: DIV } = Colors
@@ -30,11 +30,44 @@ function Sparkline() {
   )
 }
 
+// ── Budget pulse card (condensed monthly budget) ───────────────────────────────
+
+function BudgetPulseCard({ budget }: { budget: Budget }) {
+  const { name, spent, limit, rollover } = budget
+  const over = spent > limit
+  const left = limit - spent
+  const pct  = Math.min(spent / limit, 1)
+
+  return (
+    <View style={s.pulseCard}>
+      <View style={s.pulseTopRow}>
+        <View style={{ flex: 1 }}>
+          <Text style={s.pulseName} numberOfLines={1}>{name}</Text>
+          {rollover && (
+            <View style={s.pulseBadge}>
+              <Text style={s.pulseBadgeTxt}>Rollover</Text>
+            </View>
+          )}
+        </View>
+      </View>
+      <Text style={[s.pulseRemaining, { color: over ? RED : GREEN }]}>
+        {over ? `-৳${Math.abs(left).toLocaleString()}` : `৳${left.toLocaleString()}`} {over ? 'over' : 'left'}
+      </Text>
+      <View style={s.barBg}>
+        <View style={[s.barFill, { width: `${pct * 100}%` as any, backgroundColor: over ? RED : TEXT }]} />
+      </View>
+      <View style={s.barMeta}>
+        <Text style={s.barMetaTxt}>৳{spent.toLocaleString()} of ৳{limit.toLocaleString()}</Text>
+      </View>
+    </View>
+  )
+}
+
 // ── Dashboard ─────────────────────────────────────────────────────────────────
 
 export default function HomeScreen() {
   const router = useRouter()
-  const { transactions, accounts, categories } = useStore()
+  const { transactions, accounts, categories, budgets } = useStore()
   const [showAdd, setShowAdd] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
   const [selectedCatId, setSelectedCatId] = useState<string | null>(null)
@@ -245,6 +278,12 @@ export default function HomeScreen() {
           </View>
         </View>
 
+        {/* Budget Pulse */}
+        <Text style={[s.sectionTitle, { marginTop: 24, marginBottom: 12 }]}>Budget pulse</Text>
+        <View style={s.pulseGrid}>
+          {budgets.filter(b => b.kind === 'monthly').map(b => <BudgetPulseCard key={b.id} budget={b} />)}
+        </View>
+
         {/* Spending Donut + Top Categories */}
         <Text style={[s.sectionTitle, { marginTop: 24, marginBottom: 12 }]}>Spending breakdown</Text>
         <View style={s.card}>
@@ -391,4 +430,16 @@ const s = StyleSheet.create({
   catAmt:        { fontSize: 13, fontFamily: Fonts.mono },
   barBg:         { height: 4, backgroundColor: '#F0EDE8', borderRadius: 2, overflow: 'hidden' },
   barFill:       { height: 4, borderRadius: 2 },
+
+  // Budget pulse
+  pulseGrid:     { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', marginBottom: 12 },
+  pulseCard:     { width: '48%', backgroundColor: CARD, borderRadius: 16, padding: 12, marginBottom: 12,
+                   borderWidth: StyleSheet.hairlineWidth, borderColor: LINE, ...Shadow },
+  pulseTopRow:   { marginBottom: 8 },
+  pulseName:     { fontSize: 13, fontFamily: Fonts.sansMedium, color: TEXT },
+  pulseBadge:    { marginTop: 3, alignSelf: 'flex-start', borderWidth: 1, borderColor: '#E0DDD8', borderRadius: 10, paddingHorizontal: 8, paddingVertical: 2 },
+  pulseBadgeTxt: { fontSize: 10, color: MUTED, fontFamily: Fonts.sans },
+  pulseRemaining: { fontSize: 15, fontFamily: Fonts.mono, marginBottom: 6 },
+  barMeta:       { flexDirection: 'row', justifyContent: 'space-between' },
+  barMetaTxt:    { fontSize: 11, color: MUTED, fontFamily: Fonts.sans },
 })

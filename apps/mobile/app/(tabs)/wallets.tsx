@@ -11,7 +11,9 @@ function AccountRow({ emoji, name, type, balance }: { emoji: string; name: strin
       <View style={s.iconWrap}><Text style={{ fontSize: 20 }}>{emoji}</Text></View>
       <View style={{ flex: 1 }}>
         <Text style={s.accName}>{name}</Text>
-        <Text style={s.accType}>{type}</Text>
+        <View style={s.typeTag}>
+          <Text style={s.accType}>{type}</Text>
+        </View>
       </View>
       <Text style={[s.balance, { color: neg ? RED : TEXT }]}>
         {neg ? `-৳${Math.abs(balance).toLocaleString()}` : `৳${balance.toLocaleString()}`}
@@ -48,7 +50,7 @@ export default function WalletsScreen() {
         {/* Accounts */}
         <View style={s.sectionHeader}>
           <Text style={s.sectionTitle}>Accounts</Text>
-          <TouchableOpacity><Text style={s.addBtn}>+ Add</Text></TouchableOpacity>
+          <TouchableOpacity><Text style={s.addBtn}>+ Add account</Text></TouchableOpacity>
         </View>
         <View style={s.cardOuter}>
           <View style={s.cardInner}>
@@ -69,7 +71,7 @@ export default function WalletsScreen() {
           <>
             <View style={[s.sectionHeader, { marginTop: 24 }]}>
               <Text style={s.sectionTitle}>Liabilities</Text>
-              <TouchableOpacity><Text style={s.addBtn}>+ Add</Text></TouchableOpacity>
+              <TouchableOpacity><Text style={s.addBtn}>+ Add liability</Text></TouchableOpacity>
             </View>
             <View style={s.cardOuter}>
               <View style={s.cardInner}>
@@ -110,8 +112,9 @@ const s = StyleSheet.create({
   row:           { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 14, gap: 12 },
   rowBorder:     { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: DIV },
   iconWrap:      { width: 40, height: 40, borderRadius: 20, backgroundColor: '#F0EDE8', alignItems: 'center', justifyContent: 'center' },
-  accName:       { fontSize: 14, fontFamily: Fonts.sansMedium, color: TEXT },
-  accType:       { fontSize: 12, color: MUTED, fontFamily: Fonts.sans, marginTop: 1 },
+  accName:       { fontSize: 14, fontFamily: Fonts.sansMedium, color: TEXT, marginBottom: 3 },
+  typeTag:       { alignSelf: 'flex-start', backgroundColor: '#F0EDE8', borderRadius: 8, paddingHorizontal: 7, paddingVertical: 2 },
+  accType:       { fontSize: 11, color: MUTED, fontFamily: Fonts.sans },
   balance:       { fontSize: 15, fontFamily: Fonts.mono },
   totalRow:      { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 12, paddingHorizontal: 4 },
   totalLabel:    { fontSize: 13, color: MUTED, fontFamily: Fonts.sans },

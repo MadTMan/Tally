@@ -25,7 +25,7 @@ screens, that chat can fan out subagents in parallel for the independent pieces.
 | 3 — Debts + Investments | ✅ completed | `tsc --noEmit` clean + `expo export --platform web` bundled clean (1.3MB bundle, 861 modules, no errors). Debt-balance math hand-traced against seed data. Settle up / Log event / add / edit / delete were **not** click-tested. |
 | 4 — Settings + modals | ✅ completed | `tsc --noEmit` clean + `expo export --platform web` bundled clean (1.3MB bundle, no errors). Not interactively tested. |
 | 5 — Groups | ✅ completed | `tsc --noEmit` clean + `expo export --platform web` bundled clean (1.3MB bundle, no errors). Not interactively tested (no browser/simulator available in this environment). |
-| 6 — Refine Dashboard/Transactions/Wallets/Budgets | pending | not started |
+| 6 — Refine Dashboard/Transactions/Wallets/Budgets | ✅ completed | `tsc --noEmit` clean + `expo export --platform web` bundled clean (1.3MB bundle, 863 modules, no errors). Not interactively tested (no browser/simulator available in this environment). |
 | 7 — Logo integration | pending | not started |
 
 ## Cross-cutting notes for future phases
@@ -72,11 +72,36 @@ screens, that chat can fan out subagents in parallel for the independent pieces.
 - Not interactively tested — no browser/simulator available in this environment.
   `tsc --noEmit` and `expo export --platform web` are clean.
 
-## Phase 6 starter context (for the next chat)
+## Phase 6 notes
 
-- Phase 6 (Refine Dashboard/Transactions/Wallets/Budgets) is next. Full detail:
-  `apps/mobile/docs/phase-6.md`.
-- Key task: lift `MONTHLY`/`TEMPORARY` budget arrays from
-  `apps/mobile/app/(tabs)/budgets.tsx:6-16` into `store.tsx` as `budgets:
-  Budget[]` so Dashboard's new "Budget pulse" section and the Budgets screen read
-  the same data.
+- Lifted the old hardcoded `MONTHLY`/`TEMPORARY` arrays out of `budgets.tsx`
+  into `store.tsx` as `Budget`/`BudgetKind` + `SEED_BUDGETS` (b1-b6) with
+  `addBudget`/`updateBudget`/`deleteBudget` mutators (same pattern as
+  investments), included in `resetAllData()`. `categoryId` was mapped 1:1 to
+  existing categories whose emoji already matched: b1 Food & Drink → c1, b2
+  Bills → c4, b3 Transport → c2, b4 Entertainment → c5; b5 (Cox's Bazar Trip)
+  and b6 (Eid Gifts) are temporary budgets with `categoryId: null`. `spent`
+  remains a stored mock field, not derived from transactions.
+- Dashboard (`index.tsx`) gained a "Budget pulse" section (2-col grid of
+  `BudgetPulseCard`s, monthly budgets only) between the heatmap and the
+  spending donut.
+- `budgets.tsx` was reworked to read from `store.budgets`: `MonthlyBudgetCard`
+  now shows a small SVG circular progress ring (same R/C/strokeDasharray/
+  rotate(-90) pattern as the dashboard donut, clamped to 100% so over-budget
+  doesn't overflow the ring, turns red when over) plus a category tag and
+  linear bar; `TemporaryBudgetCard` shows the date range and remaining/cap.
+  Added `BudgetFormModal` (add/edit, mirrors `InvestmentFormModal`'s
+  key/lastKey reset pattern) and a delete-confirmation modal, plus a "+ New
+  budget" pill button. All `daysLeft`/`resetLabel`/`monthLabel` values are
+  computed from real `today()`/`new Date()`, not hardcoded screenshot dates
+  (the seeded `startDate`/`endDate` on b5/b6 are mock seed data, per plan).
+- `transactions.tsx` was flattened into a single `cardOuter`/`cardInner` list
+  per `trnx_ss.png` (no more per-date grouping/subtotals), with an
+  "`<N>` entries" subtitle, and each row now shows a category badge pill plus
+  the account name alongside the existing date/time column.
+- Confirmed `AddTransactionSheet` is create-only (no edit-mode prop), so the
+  transactions row's edit pencil remains a pre-existing no-op — not a Phase 6
+  regression, and out of scope to wire up.
+- `wallets.tsx` changes are cosmetic only: "+ Add account" / "+ Add liability"
+  button labels and an `accType` pill/tag style. `store.tsx`'s `accounts` has
+  no setter and no mutators were added — no account CRUD in this phase.

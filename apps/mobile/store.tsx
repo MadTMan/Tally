@@ -38,6 +38,13 @@ export interface Investment {
   categoryId: string | null; accountId: string | null; note: string; date: string
 }
 
+export type BudgetKind = 'monthly' | 'temporary'
+export interface Budget {
+  id: string; name: string; emoji: string; categoryId: string | null
+  kind: BudgetKind; limit: number; spent: number; rollover: boolean
+  startDate?: string; endDate?: string // ISO yyyy-mm-dd, temporary only
+}
+
 // ── Seed data ──────────────────────────────────────────────────────────────────
 
 const SEED_ACCOUNTS: Account[] = [
@@ -130,6 +137,15 @@ const SEED_INVESTMENTS: Investment[] = [
   { id: 'inv3', name: 'Tech Startup Seed',  amount: 28550,  currentValue: 0,     status: 'planned',   categoryId: 'i3', accountId: null, note: 'Pending due diligence', date: '2026-06-08' },
 ]
 
+const SEED_BUDGETS: Budget[] = [
+  { id: 'b1', name: 'Food & Drink',  emoji: '🍴', categoryId: 'c1', kind: 'monthly', limit: 12000, spent: 6660,  rollover: true },
+  { id: 'b2', name: 'Bills',         emoji: '📋', categoryId: 'c4', kind: 'monthly', limit: 35000, spent: 31640, rollover: false },
+  { id: 'b3', name: 'Transport',     emoji: '🚗', categoryId: 'c2', kind: 'monthly', limit: 4500,  spent: 1540,  rollover: false },
+  { id: 'b4', name: 'Entertainment', emoji: '🎮', categoryId: 'c5', kind: 'monthly', limit: 3000,  spent: 3400,  rollover: false },
+  { id: 'b5', name: "Cox's Bazar Trip", emoji: '✈️', categoryId: null, kind: 'temporary', limit: 45000, spent: 18000, rollover: false, startDate: '2026-06-01', endDate: '2026-06-30' },
+  { id: 'b6', name: 'Eid Gifts',     emoji: '🎁', categoryId: null, kind: 'temporary', limit: 8000,  spent: 5200,  rollover: false, startDate: '2026-06-01', endDate: '2026-06-30' },
+]
+
 // ── Context ────────────────────────────────────────────────────────────────────
 
 interface StoreCtx {
@@ -140,6 +156,7 @@ interface StoreCtx {
   debtCounterparties: DebtCounterparty[]
   debtEvents:         DebtEvent[]
   investments:        Investment[]
+  budgets:            Budget[]
   darkMode: boolean
   addTransaction:    (t: Omit<Transaction, 'id'>) => void
   updateTransaction: (t: Transaction) => void
@@ -152,6 +169,9 @@ interface StoreCtx {
   addInvestment:    (i: Omit<Investment, 'id'>) => void
   updateInvestment: (i: Investment) => void
   deleteInvestment: (id: string) => void
+  addBudget:    (b: Omit<Budget, 'id'>) => void
+  updateBudget: (b: Budget) => void
+  deleteBudget: (id: string) => void
   toggleDarkMode: () => void
   resetAllData: () => void
 }
@@ -166,6 +186,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [debtCounterparties, setDebtCounterparties] = useState<DebtCounterparty[]>(SEED_DEBT_COUNTERPARTIES)
   const [debtEvents, setDebtEvents] = useState<DebtEvent[]>(SEED_DEBT_EVENTS)
   const [investments, setInvestments] = useState<Investment[]>(SEED_INVESTMENTS)
+  const [budgets, setBudgets] = useState<Budget[]>(SEED_BUDGETS)
   const [darkMode, setDarkMode] = useState(false)
 
   function addTransaction(t: Omit<Transaction, 'id'>) {
@@ -212,6 +233,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setInvestments(prev => prev.filter(x => x.id !== id))
   }
 
+  function addBudget(b: Omit<Budget, 'id'>) {
+    const id = `bud${Date.now()}`
+    setBudgets(prev => [...prev, { ...b, id }])
+  }
+  function updateBudget(b: Budget) {
+    setBudgets(prev => prev.map(x => x.id === b.id ? b : x))
+  }
+  function deleteBudget(id: string) {
+    setBudgets(prev => prev.filter(x => x.id !== id))
+  }
+
   function toggleDarkMode() {
     setDarkMode(prev => !prev)
   }
@@ -222,15 +254,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setDebtCounterparties(SEED_DEBT_COUNTERPARTIES)
     setDebtEvents(SEED_DEBT_EVENTS)
     setInvestments(SEED_INVESTMENTS)
+    setBudgets(SEED_BUDGETS)
   }
 
   return (
     <Ctx.Provider value={{
       transactions, accounts, categories, groups,
-      debtCounterparties, debtEvents, investments, darkMode,
+      debtCounterparties, debtEvents, investments, budgets, darkMode,
       addTransaction, updateTransaction, deleteTransaction,
       addCategory, updateCategory, deleteCategory,
       addDebtCounterparty, addDebtEvent, addInvestment, updateInvestment, deleteInvestment,
+      addBudget, updateBudget, deleteBudget,
       toggleDarkMode, resetAllData,
     }}>
       {children}
