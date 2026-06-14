@@ -26,7 +26,7 @@ screens, that chat can fan out subagents in parallel for the independent pieces.
 | 4 — Settings + modals | ✅ completed | `tsc --noEmit` clean + `expo export --platform web` bundled clean (1.3MB bundle, no errors). Not interactively tested. |
 | 5 — Groups | ✅ completed | `tsc --noEmit` clean + `expo export --platform web` bundled clean (1.3MB bundle, no errors). Not interactively tested (no browser/simulator available in this environment). |
 | 6 — Refine Dashboard/Transactions/Wallets/Budgets | ✅ completed | `tsc --noEmit` clean + `expo export --platform web` bundled clean (1.3MB bundle, 863 modules, no errors). Not interactively tested (no browser/simulator available in this environment). |
-| 7 — Logo integration | ✅ completed | Mobile: `tsc --noEmit` clean + `expo export --platform web` bundled clean with the new `expo-splash-screen` plugin config. Web: `npm run build` succeeds. Not interactively tested (no browser/simulator available in this environment) — splash cold-start and wordmark placement unconfirmed visually. |
+| 7 — Logo integration | ✅ completed | Mobile: `tsc --noEmit` clean; `expo export --platform web` bundles clean (web export doesn't apply native config plugins, so this doesn't exercise splash); `expo config --type introspect` confirms the `expo-splash-screen` plugin resolves with no errors (image/imageWidth/resizeMode/backgroundColor as configured). Web: `npm run build` succeeds. Not interactively tested (no browser/simulator available in this environment) — native splash cold-start and wordmark placement unconfirmed visually. |
 
 ## Cross-cutting notes for future phases
 
@@ -139,8 +139,11 @@ screens, that chat can fan out subagents in parallel for the independent pieces.
   - `EnsoIcon`/`MountainIcon` (`apps/mobile/components/icons/`) are unchanged, per
     Out of scope.
 - **Verification**: `npx tsc --noEmit` (mobile) clean; `npx expo export --platform
-  web` succeeded and bundled with the new plugin config applied (no plugin
-  resolution errors). `npm run build` (web) compiles and prerenders all 17 routes
+  web` bundles successfully (note: web export does not apply native config plugins,
+  so this does not exercise the splash config); `npx expo config --type introspect`
+  confirms the `expo-splash-screen` plugin entry resolves with the configured
+  `image`/`imageWidth`/`resizeMode`/`backgroundColor`, no plugin resolution errors.
+  `npm run build` (web) compiles and prerenders all 17 routes
   successfully with the new `<Image>` usages. `npm run lint` (web) reports 13
   pre-existing errors / 4 warnings, all in `TransactionForm.tsx` and
   `lib/sync/engine.ts` (`react-hooks/set-state-in-effect`,
