@@ -26,7 +26,7 @@ screens, that chat can fan out subagents in parallel for the independent pieces.
 | 4 — Settings + modals | ✅ completed | `tsc --noEmit` clean + `expo export --platform web` bundled clean (1.3MB bundle, no errors). Not interactively tested. |
 | 5 — Groups | ✅ completed | `tsc --noEmit` clean + `expo export --platform web` bundled clean (1.3MB bundle, no errors). Not interactively tested (no browser/simulator available in this environment). |
 | 6 — Refine Dashboard/Transactions/Wallets/Budgets | ✅ completed | `tsc --noEmit` clean + `expo export --platform web` bundled clean (1.3MB bundle, 863 modules, no errors). Not interactively tested (no browser/simulator available in this environment). |
-| 7 — Logo integration | pending | not started |
+| 7 — Logo integration | ✅ completed | Mobile: `tsc --noEmit` clean + `expo export --platform web` bundled clean with the new `expo-splash-screen` plugin config. Web: `npm run build` succeeds. Not interactively tested (no browser/simulator available in this environment) — splash cold-start and wordmark placement unconfirmed visually. |
 
 ## Cross-cutting notes for future phases
 
@@ -105,3 +105,50 @@ screens, that chat can fan out subagents in parallel for the independent pieces.
 - `wallets.tsx` changes are cosmetic only: "+ Add account" / "+ Add liability"
   button labels and an `accType` pill/tag style. `store.tsx`'s `accounts` has
   no setter and no mutators were added — no account CRUD in this phase.
+
+## Phase 7 notes
+
+- Logo source: `Screen/PhoneUI_SS/uploads/logo_Gpt.png` (1774×887, opaque white
+  background, no alpha). Copied as-is to `apps/mobile/assets/logo_Gpt.png` and
+  `apps/web/public/logo_Gpt.png` — no image-processing tooling available, so no
+  cropped/resized variants were generated.
+- **Mobile splash**: confirmed against the fetched Expo SDK 56 docs that there is
+  no top-level `splash` key (that only exists under `web.splash`, which doesn't
+  render a native splash). Native splash is configured via the `expo-splash-screen`
+  config plugin. Installed `expo-splash-screen@~56.0.10` (`npx expo install` choked
+  on a CLI bug in `applyPlugins.js`, but it did add the package.json entry; ran
+  plain `npm install` from the repo root afterwards to materialize it — it hoisted
+  into the workspace root `node_modules` per the npm-workspaces setup). Added a
+  plugin block to `apps/mobile/app.json`: `image: ./assets/logo_Gpt.png`,
+  `imageWidth: 280`, `resizeMode: contain`, `backgroundColor: #FFFFFF` (matches the
+  logo's white background so there's no visible box/seam).
+- **Web wordmark**: replaced text-only "Tally" branding with `next/image`
+  `<Image src="/logo_Gpt.png">`:
+  - `Sidebar.tsx`: the `.sb-brand-mark` "T" square + `.sb-brand-name` "Tally" text
+    were replaced by the logo image (rendered at 28px height), keeping the
+    `.sb-brand-sub` "— v1.0" label.
+  - `Topbar.tsx`: the "Tally" breadcrumb link text was replaced by the logo image
+    (rendered at 16px height), same `Link href="/dashboard"` and breadcrumb
+    structure.
+  - `(auth)/layout.tsx`: the 40×40 "T" mark + `<h1>Tally</h1>` were replaced by the
+    logo image (rendered at 220px width); the existing "Personal finance, offline
+    first" subtitle paragraph was kept (distinct message from the logo's baked-in
+    "YOUR FINANCES, CLEARLY" tagline, so not a duplicate).
+  - `app/layout.tsx`'s "Tally — Finance" is only `<title>` metadata (not a visible
+    wordmark) — left as text, per scope.
+  - `EnsoIcon`/`MountainIcon` (`apps/mobile/components/icons/`) are unchanged, per
+    Out of scope.
+- **Verification**: `npx tsc --noEmit` (mobile) clean; `npx expo export --platform
+  web` succeeded and bundled with the new plugin config applied (no plugin
+  resolution errors). `npm run build` (web) compiles and prerenders all 17 routes
+  successfully with the new `<Image>` usages. `npm run lint` (web) reports 13
+  pre-existing errors / 4 warnings, all in `TransactionForm.tsx` and
+  `lib/sync/engine.ts` (`react-hooks/set-state-in-effect`,
+  `@typescript-eslint/no-unused-vars`) — unrelated to this phase (not touched here,
+  part of the in-progress `tally/ → apps/web` reorg) and pre-existing before these
+  changes; the files edited in this phase have zero lint findings.
+  `apps/mobile` has no `lint` script (pre-existing, same as prior phases).
+- **Not interactively verified** — no browser/simulator available in this
+  environment: splash cold-start image on mobile, and wordmark placement/sizing
+  on web Sidebar/Topbar/auth pages at mobile and desktop widths. The acceptance
+  boxes for those checks in `phase-7.md` are left unchecked.

@@ -94,7 +94,7 @@ part of the `tally/ → apps/web/` reorg in progress, so these paths are stable.
 | 4 | [phase-4.md](phase-4.md) | ✅ completed |
 | 5 | [phase-5.md](phase-5.md) | ✅ completed |
 | 6 | [phase-6.md](phase-6.md) | ✅ completed |
-| 7 | [phase-7.md](phase-7.md) | pending |
+| 7 | [phase-7.md](phase-7.md) | ✅ completed |
 
 See `PROGRESS.md` for live status, verification notes, and the per-phase handoff
 prompt.
@@ -103,8 +103,11 @@ prompt.
 
 - [ ] Full navigation sweep: every tab + every More-menu destination + Groups detail
       + both modals open and close without errors.
+      _Not run — no browser/simulator available in this environment._
 - [ ] Create, edit, and delete a transaction; confirm it ripples into Dashboard
       stats, Transactions list, Wallets balances, Budgets/Budget pulse, and Calendar
       heatmap.
-- [ ] `npm run lint` and `npx tsc --noEmit` (from `apps/mobile/`) pass with no new
-      errors.
+      _Not run — no browser/simulator available in this environment._
+- [x] `npx tsc --noEmit` (from `apps/mobile/`) passes with no errors.
+      `apps/mobile` has no `lint` script (pre-existing, unrelated to Phase 7), so
+      that half of the original checklist item cannot be run.
