@@ -29,7 +29,7 @@ function PickerModal({ visible, title, values, selected, onSelect, onClose }:
             style={{ maxHeight: 260 }}
             renderItem={({ item }) => (
               <TouchableOpacity style={[p.item, item === selected && p.itemActive]}
-                onPress={() => { onSelect(item); onClose() }}>
+                onPress={() => onSelect(item)}>
                 <Text style={[p.itemTxt, item === selected && p.itemTxtActive]}>{item}</Text>
               </TouchableOpacity>
             )}
@@ -267,10 +267,10 @@ export function AddTransactionSheet({ visible, onClose }: Props) {
       {/* Sequential date/time pickers */}
       <PickerModal visible={picker === 'day'}   title="Day"   values={DAYS}        selected={dateDay}  onSelect={v => { setDateDay(v);   setPicker('month') }} onClose={() => setPicker(null)} />
       <PickerModal visible={picker === 'month'} title="Month" values={MONTHS}      selected={dateMon}  onSelect={v => { setDateMon(v);   setPicker('year')  }} onClose={() => setPicker(null)} />
-      <PickerModal visible={picker === 'year'}  title="Year"  values={YEARS}       selected={dateYear} onSelect={setDateYear}                                    onClose={() => setPicker(null)} />
+      <PickerModal visible={picker === 'year'}  title="Year"  values={YEARS}       selected={dateYear} onSelect={v => { setDateYear(v); setPicker(null) }}      onClose={() => setPicker(null)} />
       <PickerModal visible={picker === 'hour'}  title="Hour"  values={HOURS}       selected={timeHour} onSelect={v => { setTimeHour(v);  setPicker('min')   }} onClose={() => setPicker(null)} />
       <PickerModal visible={picker === 'min'}   title="Minute" values={MINS}       selected={timeMin}  onSelect={v => { setTimeMin(v);   setPicker('ampm')  }} onClose={() => setPicker(null)} />
-      <PickerModal visible={picker === 'ampm'}  title="AM/PM" values={['AM','PM']} selected={timeAmPm} onSelect={setTimeAmPm}                                   onClose={() => setPicker(null)} />
+      <PickerModal visible={picker === 'ampm'}  title="AM/PM" values={['AM','PM']} selected={timeAmPm} onSelect={v => { setTimeAmPm(v); setPicker(null) }}      onClose={() => setPicker(null)} />
     </Modal>
   )
 }
