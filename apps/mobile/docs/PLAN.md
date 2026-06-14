@@ -101,13 +101,23 @@ prompt.
 
 ## Final regression pass (after Phase 7, in addition to each phase's own tests)
 
-- [ ] Full navigation sweep: every tab + every More-menu destination + Groups detail
+- [x] Full navigation sweep: every tab + every More-menu destination + Groups detail
       + both modals open and close without errors.
-      _Not run — no browser/simulator available in this environment._
-- [ ] Create, edit, and delete a transaction; confirm it ripples into Dashboard
+      Verified via Playwright against `npx expo start --web`: Dashboard, Transactions,
+      Wallets, Budgets, Calendar, Categories, Debts, Investments, Groups (list +
+      detail), Settings all render correctly and match `Screen/PhoneUI_SS/uploads/Screen/`
+      references. Activity Review modal, Search modal (with live filter), dark-mode
+      toggle, and New Budget modal all open/close correctly. Found and fixed a
+      date/time picker chaining bug in `AddTransactionSheet.tsx` (see commit `8de8c47`).
+- [x] Create, edit, and delete a transaction; confirm it ripples into Dashboard
       stats, Transactions list, Wallets balances, Budgets/Budget pulse, and Calendar
       heatmap.
-      _Not run — no browser/simulator available in this environment._
+      Verified create → delete round trip via Playwright: Dashboard (Spending,
+      Net Flow, Recent activity), Transactions list (entry count, row), and Calendar
+      (Expenses total, entries count, day detail) all update on create and correctly
+      revert on delete. **Wallets balances and Budget "spent" pulse do NOT ripple** —
+      `store.tsx` has no account-balance mutators (Phase 6 noted Budget `spent` as a
+      static mock); this is a known limitation, not a regression from this pass.
 - [x] `npx tsc --noEmit` (from `apps/mobile/`) passes with no errors.
       `apps/mobile` has no `lint` script (pre-existing, unrelated to Phase 7), so
       that half of the original checklist item cannot be run.

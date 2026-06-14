@@ -30,13 +30,15 @@ screens, that chat can fan out subagents in parallel for the independent pieces.
 
 ## Cross-cutting notes for future phases
 
-- **No phase so far has been interactively tested in a browser/simulator.**
-  Every "matches `*_ss.png`" acceptance box is currently satisfied by code review
-  against the screenshot, not a running-app comparison. If the environment running
-  a future phase *can* run `npx expo start --web` (or a simulator), prefer that for
-  verification and say so in this file. If it can't, `tsc --noEmit` + `expo export
-  --platform web` (bundle smoke test) is the floor — do both, and state the
-  limitation explicitly rather than silently checking boxes.
+- **Interactive verify-and-fix pass completed** (post-Phase 7) via Playwright
+  against `npx expo start --web` — see "Interactive verify-and-fix pass" section
+  below. Prior to this, no phase had been interactively tested; every
+  "matches `*_ss.png`" acceptance box had been satisfied by code review only.
+  If a future phase needs further interactive checks and the environment can run
+  `npx expo start --web` (or a simulator), prefer that for verification and say so
+  in this file. If it can't, `tsc --noEmit` + `expo export --platform web` (bundle
+  smoke test) is the floor — do both, and state the limitation explicitly rather
+  than silently checking boxes.
 - The big `tally/ → apps/web/` repo reorg was in progress (uncommitted) when this
   doc set was created. `Screen/PhoneUI_SS/` (where all screenshots/PRD/logo live)
   is untracked and unaffected by that reorg — paths in `PLAN.md`/`phase-N.md` are
@@ -155,3 +157,38 @@ screens, that chat can fan out subagents in parallel for the independent pieces.
   environment: splash cold-start image on mobile, and wordmark placement/sizing
   on web Sidebar/Topbar/auth pages at mobile and desktop widths. The acceptance
   boxes for those checks in `phase-7.md` are left unchecked.
+
+## Interactive verify-and-fix pass (post-Phase 7)
+
+Ran `npx expo start --web` and drove the app with Playwright/Chromium at a
+390×844 viewport, screenshotting every route and exercising key interactive
+flows, comparing against `Screen/PhoneUI_SS/uploads/Screen/*.png`.
+
+- **Screens checked, no visual regressions found**: Dashboard, Transactions,
+  Wallets, Budgets, Calendar, Categories, Debts, Investments, Groups (list +
+  detail), Settings.
+- **Interactive flows checked, all working**: Activity Review modal (unified
+  tx/investment/debt-event list), Search modal with live filtering, Calendar
+  day-tap (highlights the day + filters that day's transactions), dark-mode
+  toggle (cosmetic Light/Dark switch), New Budget modal
+  (Name/Emoji/Kind/Category/Limit/Spent/Rollover form).
+- **Bug found and fixed**: in `AddTransactionSheet.tsx`, the date/time
+  `PickerModal`'s item press handler called both `onSelect(item)` and
+  `onClose()` synchronously; `onClose`'s `setPicker(null)` always won over
+  `onSelect`'s `setPicker('next')`, so picking a day closed the whole modal
+  instead of advancing day→month→year (same for hour→minute→AM/PM). Fixed by
+  having only `onSelect` drive `setPicker`, with the terminal pickers (year,
+  AM/PM) self-closing. Committed as `8de8c47`.
+- **Final regression (create → ripple → delete → revert)**: verified end to
+  end. Creating a transaction correctly updates Dashboard (Spending, Net Flow,
+  Recent activity), Transactions list (entry count + new row), and Calendar
+  (Expenses total, entry count, day detail). Deleting it reverts all three
+  exactly to their prior values.
+- **Known gap surfaced (not a regression from this pass)**: Wallets account
+  balances and Net Worth do **not** change when a transaction is created or
+  deleted — `store.tsx` has no account-balance mutator, so `accounts` stays
+  static seed data. Likewise Budget `spent` values don't move (Phase 6 already
+  documented `spent` as a static mock). Whether to wire real balance/budget
+  derivation is a scope decision for the next phase, not addressed here.
+- Verification artifacts (Playwright scripts, screenshots) were temporary and
+  removed after this pass; not committed.
