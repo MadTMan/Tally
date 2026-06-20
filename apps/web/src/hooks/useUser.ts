@@ -1,5 +1,6 @@
 'use client'
 import { useEffect, useState } from 'react'
+import type { AuthChangeEvent, Session } from '@supabase/supabase-js'
 import { createClient } from '@/lib/supabase/client'
 import { useAppStore } from '@/lib/store'
 
@@ -15,11 +16,11 @@ export function useUser() {
     // the token is expired. Catch network failures so an offline/flaky refresh
     // doesn't become an unhandled Promise rejection in the console.
     supabase.auth.getSession()
-      .then(({ data }) => { setUser(data.session?.user ?? null) })
+      .then((result: { data: { session: Session | null } }) => { setUser(result.data.session?.user ?? null) })
       .catch(() => { /* transient network error — session stays null */ })
       .finally(() => setLoading(false))
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_, session) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event: AuthChangeEvent, session: Session | null) => {
       setUser(session?.user ?? null)
     })
 

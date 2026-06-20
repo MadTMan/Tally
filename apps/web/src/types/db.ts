@@ -121,6 +121,18 @@ export interface Budget extends SyncMeta {
   group_id: string | null
 }
 
+export type InvestmentStatus = 'planned' | 'purchased'
+export interface Investment extends SyncMeta {
+  name: string
+  amount: number
+  status: InvestmentStatus
+  purchase_date: string | null   // ISO "YYYY-MM-DD" or null
+  category_id: string | null
+  account_id: string | null
+  transaction_id: string | null  // soft ref — expense tx auto-created when purchased + wallet set
+  note: string | null
+}
+
 export interface GroupInvitation {
   id: string
   token: string

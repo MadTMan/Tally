@@ -23,9 +23,14 @@ export async function proxy(request: NextRequest) {
     }
   )
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  let user = null
+  try {
+    const { data } = await supabase.auth.getUser()
+    user = data.user
+  } catch {
+    // Network error contacting Supabase — treat as unauthenticated rather than
+    // crashing the proxy and breaking navigation for all routes.
+  }
 
   const pathname = request.nextUrl.pathname
   const isAuthPage = pathname.startsWith('/login') ||

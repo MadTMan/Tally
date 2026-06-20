@@ -12,6 +12,7 @@ const SYNCABLE_TABLES = [
   'group_expenses',
   'group_expense_splits',
   'budgets',
+  'investments',
 ] as const
 
 type SyncableTable = typeof SYNCABLE_TABLES[number]
@@ -48,7 +49,7 @@ export class SyncEngine {
       // One-time rescue: items that exhausted MAX_ATTEMPTS before the FK-order,
       // RLS, amount-check, and date-sanitize fixes were deployed are permanently
       // skipped. Run this once per device to give them a clean retry.
-      const RESET_KEY = 'sync_queue_reset_v2'
+      const RESET_KEY = 'sync_queue_reset_v3'
       if (typeof localStorage !== 'undefined' && !localStorage.getItem(RESET_KEY)) {
         const stuck = await db.sync_queue.filter(item => item.attempts >= MAX_ATTEMPTS).toArray()
         for (const item of stuck) {

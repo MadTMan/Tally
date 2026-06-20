@@ -11,6 +11,7 @@ interface Props {
   userId: string
   category?: Category
   onClose: () => void
+  onCreated?: (categoryId: string) => void
 }
 
 const COLORS = ['#6b6b68', '#0a7c3f', '#b5451b', '#1a56db', '#7e3af2', '#c27803']
@@ -54,7 +55,7 @@ const EMOJI_LIST = [
   '⚽', '🏀', '🎾', '🏊', '🚴', '🧗', '🏄', '🤸', '🎿',
 ]
 
-export function CategoryForm({ userId, category, onClose }: Props) {
+export function CategoryForm({ userId, category, onClose, onCreated }: Props) {
   const [catType, setCatType] = useState<CategoryType>(category?.type ?? 'expense')
   const allCategories = useCategories(userId, catType)
   const parents = allCategories?.filter(c => c.parent_id === null && c.id !== category?.id)
@@ -79,8 +80,9 @@ export function CategoryForm({ userId, category, onClose }: Props) {
       toast('Category updated')
     } else {
       const count = await db.categories.where('user_id').equals(userId).count()
-      await createCategory({ user_id: userId, name: name.trim(), icon, color, type: catType, parent_id: parentId, order: count })
+      const newCat = await createCategory({ user_id: userId, name: name.trim(), icon, color, type: catType, parent_id: parentId, order: count })
       toast('Category created')
+      onCreated?.(newCat.id)
     }
     setSaving(false)
     onClose()

@@ -2,7 +2,7 @@ import Dexie, { type Table } from 'dexie'
 import type {
   Account, Transaction, Category, DebtCounterparty, DebtEvent,
   Group, GroupMembership, GroupExpense, GroupExpenseSplit,
-  Budget, SyncQueueItem, Watermark, AuditLog
+  Budget, Investment, SyncQueueItem, Watermark, AuditLog
 } from '@/types'
 
 export class TallyDB extends Dexie {
@@ -16,6 +16,7 @@ export class TallyDB extends Dexie {
   group_expenses!: Table<GroupExpense>
   group_expense_splits!: Table<GroupExpenseSplit>
   budgets!: Table<Budget>
+  investments!: Table<Investment>
   audit_log!: Table<AuditLog, string>
   sync_queue!: Table<SyncQueueItem, number>
   watermarks!: Table<Watermark, string>
@@ -54,6 +55,9 @@ export class TallyDB extends Dexie {
         if (!e.currency) e.currency = 'BDT'
       })
     )
+    this.version(5).stores({
+      investments: 'id, user_id, updated_at, deleted_at, status, purchase_date',
+    })
   }
 }
 
