@@ -1,2 +1,25 @@
-.claude/
+# dependencies
+node_modules/
+
+# env files
+.env*
+.env.local
+
+# build outputs
+.next/
+/build
+dist/
+*.tsbuildinfo
+
+# misc
+.DS_Store
+*.pem
+.vercel
+
+# debug logs
 *.log
+npm-debug.log*
+yarn-debug.log*
+
+# claude
+.claude/
